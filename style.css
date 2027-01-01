@@ -1384,6 +1384,23 @@ body.rec #cap {
   transition: 0.15s;
 }
 
+.flying {
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+  background-size: 95%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.suck {
+  animation: suck 0.5s ease-in-out infinite alternate;
+}
+@keyframes suck {
+  100% {
+    translate: 0 -2.5px;
+  }
+}
+
 /* motion */
 #wipe {
   position: fixed;

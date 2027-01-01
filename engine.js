@@ -175,7 +175,115 @@ function judge({ fen, kind, count, ms }) {
   return { cp, from: name(best.from), to: name(best.to), promotion: best.promotion };
 }
 
+// no rules here: put pieces wherever it takes, as long as the last move is a real checkmate
+const shuffled = (a) =>
+  a
+    .map((x) => [Math.random(), x])
+    .sort((x, y) => x[0] - y[0])
+    .map((x) => x[1]);
+const SQUARES = [...'abcdefgh'].flatMap((f) => [...'12345678'].map((r) => f + r));
+const turnTo = (g, c) => {
+  const f = g.fen().split(' ');
+  f[1] = c;
+  f[3] = '-';
+  return f.join(' ');
+};
+function cheat({ fen, ms = 2500 }) {
+  const until = performance.now() + ms,
+    start = new Chess(fen),
+    us = start.turn(),
+    them = us === 'w' ? 'b' : 'w',
+    men = (g, c) => g.board().flatMap((r) => r.filter((p) => p?.color === c && p.type !== 'k'));
+  let tries = 0;
+  while (performance.now() < until) {
+    const g = new Chess(fen),
+      steps = [];
+    // anything checking him gets eaten first
+    const own = start.findPiece({ type: 'k', color: us })[0];
+    for (const s of start.attackers(own, them)) {
+      g.remove(s);
+      steps.push({ eat: s });
+    }
+    const snack = shuffled(men(g, them).filter((p) => p.type !== 'p'))[0];
+    if (snack && !steps.length && Math.random() < 0.7) {
+      g.remove(snack.square);
+      steps.push({ eat: snack.square });
+    }
+    const king = g.findPiece({ type: 'k', color: them })[0],
+      near = SQUARES.filter(
+        (s) =>
+          s !== king &&
+          Math.abs(s.charCodeAt(0) - king.charCodeAt(0)) < 2 &&
+          Math.abs(s[1] - king[1]) < 2 &&
+          g.get(s)?.color !== us,
+      ),
+      mine = shuffled(men(g, us)),
+      queen = mine.find((p) => p.type === 'q') || mine[0],
+      helper = mine.find((p) => p !== queen && p.type !== 'p') || mine.find((p) => p !== queen);
+    if (!queen) return null;
+    // a king out in the open needs one more piece on the job
+    for (let n = (performance.now() - until + ms) / 250; n >= 1; n -= 2) {
+      const extra = shuffled(mine.filter((p) => p !== queen && p !== helper && g.get(p.square)))[0],
+        spot = shuffled(
+          SQUARES.filter(
+            (s) =>
+              !g.get(s) && Math.abs(s.charCodeAt(0) - king.charCodeAt(0)) < 4 && Math.abs(s[1] - king[1]) < 4,
+          ),
+        )[0];
+      if (!extra || !spot) break;
+      const type = extra.type === 'p' ? 'q' : extra.type;
+      g.remove(extra.square);
+      g.put({ type, color: us }, spot);
+      steps.push({ from: extra.square, to: spot, type });
+      extra.square = spot;
+    }
+    g.remove(queen.square);
+    const help = helper && { from: helper.square, type: helper.type === 'p' ? 'q' : helper.type };
+    for (const to of shuffled(near).slice(0, tries++ ? 3 : 9)) {
+      const spots = help
+        ? [help.from, ...shuffled(SQUARES.filter((s) => !g.get(s) && s !== to))].slice(0, tries > 1 ? 14 : 34)
+        : [''];
+      for (const at of spots) {
+        const t = new Chess(g.fen());
+        if (help) {
+          t.remove(help.from);
+          t.put({ type: help.type, color: us }, at);
+        }
+        if (t.isAttacked(king, us) || !t.isAttacked(to, us)) continue;
+        const end = new Chess(t.fen());
+        end.put({ type: 'q', color: us }, to);
+        let done;
+        try {
+          done = new Chess(turnTo(end, them)).isCheckmate();
+        } catch {
+          continue;
+        }
+        if (!done) continue;
+        for (const from of [queen.square, ...shuffled(SQUARES)]) {
+          if (t.get(from) || from === to) continue;
+          const o = new Chess(t.fen());
+          o.put({ type: 'q', color: us }, from);
+          if (o.isAttacked(king, us)) continue;
+          const ready = turnTo(o, us);
+          try {
+            const v = new Chess(ready);
+            if (!v.move({ from, to }).san.includes('#')) continue;
+          } catch {
+            continue;
+          }
+          if (help && (at !== help.from || help.type !== helper.type))
+            steps.push({ from: help.from, to: at, type: help.type });
+          if (from !== queen.square || queen.type !== 'q')
+            steps.push({ from: queen.square, to: from, type: 'q' });
+          return { steps, fen: ready, from, to };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 if (typeof self !== 'undefined' && typeof postMessage === 'function')
   self.onmessage = (e) =>
-    postMessage({ id: e.data.id, out: e.data.job === 'judge' ? judge(e.data) : pick(e.data) });
-export { pick, judge };
+    postMessage({ id: e.data.id, out: { judge, cheat, pick }[e.data.job || 'pick'](e.data) });
+export { pick, judge, cheat };

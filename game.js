@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=5';
-import { face } from './faces.js?v=5';
-import { PIECES } from './pieces.js?v=5';
+import { BOTS } from './bots.js?v=6';
+import { face } from './faces.js?v=6';
+import { PIECES, NANNY } from './pieces.js?v=6';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1841,7 +1841,7 @@ function hud() {
       m += `<span>${i / 2 + 1}</span><span class="${i === q.length - 1 ? 'l' : ''}">${q[i]}</span><span class="${i + 1 === q.length - 1 ? 'l' : ''}">${q[i + 1] || ''}</span>`;
   $('moves').innerHTML = m;
   $('moves').scrollTop = $('moves').scrollLeft = 1e6;
-  $('undo').hidden = rush || !!net?.on;
+  $('undo').hidden = rush || !!net?.on || !!foe.cheats;
   $('undo').disabled = busy || over || !h.some((x) => x.color === me);
   $('giveup').disabled = over;
   if (!over) status();
@@ -1927,15 +1927,16 @@ let chatty = store.get('chat') !== '0',
   chirped = 0,
   picks = [null, 0],
   wasSel = null;
-function chirp(s, k, { odds = 1, now } = {}) {
+function chirp(s, k, { odds = 1, now, line: said_ } = {}) {
   const q = s && game.get(s),
-    L = q && PIECES[q.type][k];
+    L = said_ ? [said_] : q && PIECES[q.type][k];
   if (!L || !chatty || !pcs[s] || rush || rv || demo || menu || over || E || Math.random() > odds) return '';
   if (!now && performance.now() - chirped < 2400) return '';
   chirped = performance.now();
   bd.querySelectorAll('.say').forEach((e) => e.remove());
-  const fresh = L.filter((x) => !spoken.includes(x)),
-    l = rnd(fresh.length ? fresh : L),
+  const pool = foe.cheats && !net?.on && Math.random() < 0.6 ? NANNY[q.color === me ? 'mine' : 'his'] : L,
+    fresh = pool.filter((x) => !spoken.includes(x)),
+    l = said_ || rnd(fresh.length ? fresh : pool),
     [x, y] = xy(s),
     b = document.createElement('div'),
     at = (x / 7) * 100;
@@ -2058,6 +2059,9 @@ const MOOD = {
 };
 const ALWAYS = [
   'lockin',
+  'cheat',
+  'eat',
+  'shove',
   'reply',
   'clap',
   'win',
@@ -2469,6 +2473,14 @@ async function answer() {
     hurry = clock ? clamp(left[other(me)] / 30000, 0.12, 1) : 1;
   busy = true;
   hud();
+  if (foe.cheats && game.history().filter((_, i) => (i % 2 ? 'b' : 'w') === me).length >= patience) {
+    const plan = await think({ job: 'cheat', fen: game.fen() });
+    if (my !== gen || over) return;
+    if (plan) {
+      tantrum(plan);
+      return;
+    }
+  }
   const level = foe.bait ? baitLevel() : foe.level,
     job = {
       fen: game.fen(),
@@ -2480,6 +2492,121 @@ async function answer() {
     m = (level > 1 && (await think(job))) || beginner();
   await wait(Math.max(0, (450 + Math.random() * 600) * hurry - performance.now() + at));
   if (my === gen && !over) play({ from: m.from, to: m.to, promotion: m.promotion });
+}
+// the baby gets bored after a few moves and puts the pieces where he wants them
+let patience = 3,
+  fooled = 0;
+async function tantrum(plan) {
+  const my = gen,
+    ok = () => my === gen;
+  hold = true;
+  fooled = game.history({ verbose: true }).filter((x) => x.color === me).length;
+  $('msg').textContent = 'baby is cheating';
+  talk('cheat');
+  mood('shock');
+  sfx('impact', 0.8, 0.6);
+  await wait(calm ? 500 : 1100);
+  let n = 0;
+  for (const st of plan.steps) {
+    if (!ok()) return;
+    talk(st.eat ? 'eat' : 'shove');
+    mood('shock');
+    await (st.eat ? eatPiece(st.eat) : shove(st));
+    if (!ok()) return;
+    if (!n++) {
+      const w = rnd(menOf(me).filter((p) => p.square !== st.eat));
+      chirp(w?.square, 'x', { now: true, line: rnd(NANNY.panic) });
+    }
+    await wait(950);
+  }
+  if (!ok()) return;
+  game.load(plan.fen);
+  marks();
+  play({ from: plan.from, to: plan.to });
+}
+async function eatPiece(s) {
+  const e = pcs[s],
+    a = e.getBoundingClientRect(),
+    b = $('pT').querySelector('i').getBoundingClientRect(),
+    f = e.cloneNode();
+  delete pcs[s];
+  e.remove();
+  f.className += ' flying';
+  f.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+  document.body.append(f);
+  const dx = b.left + b.width / 2 - a.left - a.width / 2,
+    dy = b.top - a.top - a.height / 4;
+  sfx('take', 0.8, 1.3);
+  await f
+    .animate(
+      [
+        { transform: 'none' },
+        { transform: 'scale(1.7) rotate(-20deg)', offset: 0.25 },
+        { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 60}px) scale(1.5) rotate(200deg)`, offset: 0.65 },
+        { transform: `translate(${dx}px,${dy}px) scale(.3) rotate(420deg)` },
+      ],
+      { duration: 620, easing: 'ease-in' },
+    )
+    .finished.catch(() => {});
+  f.remove();
+  [0, 130, 260].forEach((t, i) => setTimeout(() => sfx('castle', 0.7, 0.8 + i * 0.12), t));
+  $('pT')
+    .querySelector('i')
+    .animate(
+      [{ scale: 1 }, { scale: '1.3 .75' }, { scale: '.85 1.25' }, { scale: '1.25 .8' }, { scale: 1 }],
+      {
+        duration: 420,
+      },
+    );
+}
+async function shove({ from, to, type }) {
+  const p = pcs[from],
+    A = tr(from),
+    B = tr(to),
+    [x0, y0] = xy(from),
+    [x1, y1] = xy(to);
+  p.style.transition = 'none';
+  p.style.zIndex = 6;
+  await p
+    .animate(
+      [0, -14, 14, -14, 14, 0].map((d) => ({ transform: `${A} scale(1.2) rotate(${d}deg)` })),
+      { duration: 260 },
+    )
+    .finished.catch(() => {});
+  if (!p.className.includes(' ' + game.turn() + type)) {
+    p.className = 'pc ' + game.turn() + type;
+    sfx('castle', 1, 1.5);
+  }
+  await p
+    .animate(
+      [
+        { transform: `${A} scale(1.2)` },
+        {
+          transform: `translate(${(x0 + x1) * 50}%,${(y0 + y1) * 50 - 90}%) scale(2) rotate(-25deg)`,
+          offset: 0.6,
+        },
+        { transform: `${B} scale(1)` },
+      ],
+      { duration: 430, easing: 'cubic-bezier(.4,0,.8,.6)' },
+    )
+    .finished.catch(() => {});
+  delete pcs[from];
+  pcs[to] = p;
+  p.style.transform = B;
+  p.style.zIndex = '';
+  p.style.transition = '';
+  sfx('impact', 0.9, 1.1);
+  sfx('take', 1, 0.8);
+  const f = el('hl kn', to);
+  f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.then(
+    () => f.remove(),
+    () => {},
+  );
+  if (!calm)
+    bd.animate(
+      [0, 9, -7, 4, 0].map((d, i) => ({ transform: `translate(${i % 2 ? d : -d}px,${d}px)` })),
+      { duration: 260 },
+    );
 }
 // plays like a clown until he's losing, then suddenly he's good. some games he just lets you have it
 let locked = false,
@@ -2539,7 +2666,7 @@ function endCard(title, text, note, again, extra = {}) {
   $('rev').hidden = !extra.review;
   $('bye').hidden = true;
 }
-const moveCount = () => Math.ceil(game.history().length / 2);
+const moveCount = () => fooled || Math.ceil(game.history().length / 2);
 function prep(mv, won) {
   const win = mv.color === me;
   over = true;
@@ -2548,14 +2675,14 @@ function prep(mv, won) {
     return;
   }
   const title = {
-    mate: win ? 'checkmate' : 'mated',
+    mate: win ? 'checkmate' : foe.cheats && !net?.on ? 'mated by a baby' : 'mated',
     hill: win ? 'king of the hill' : 'they took the hill',
     three: win ? 'three checks' : 'checked three times',
   }[won];
   const note = record(mv.color);
   endCard(title, `${mv.san}, ${moveCount()} moves`, note, net?.on ? 'rematch' : 'again', {
     edit: 1,
-    review: 1,
+    review: !!lastTape,
   });
   hud();
   $('msg').textContent = title;
@@ -2577,7 +2704,7 @@ function finish(title, text, winner) {
   $('promo').hidden = true;
   sync();
   const note = winner === undefined ? '' : record(winner);
-  endCard(title, text, note, net?.on ? 'rematch' : 'again', { review: game.history().length > 3 });
+  endCard(title, text, note, net?.on ? 'rematch' : 'again', { review: !!lastTape });
   hud();
   $('msg').textContent = title;
   $('sub').textContent = text;
@@ -3177,7 +3304,7 @@ function shareText() {
     return `phonkmate daily ${today()}\n${d.rows.join('\n')}\n${site()}`;
   }
   const r = wonBy === me ? 'beat' : wonBy ? 'lost to' : 'drew with';
-  return `${r} ${net?.on ? 'a friend' : foe.name} in ${moveCount()} moves on phonkmate. ${site()}`;
+  return `${r} ${net?.on ? 'a friend' : foe.cheats ? 'a baby' : foe.name} in ${moveCount()} moves on phonkmate. ${site()}`;
 }
 
 // controls
@@ -3401,6 +3528,8 @@ function reset() {
   theirs = 0;
   locked = false;
   gift = Math.random() < 0.3;
+  patience = 2 + ((Math.random() * 4) | 0);
+  fooled = 0;
   wasSel = null;
   $('end').hidden = $('promo').hidden = true;
   if (vibe === Infinity) vibe = 0;
@@ -4064,6 +4193,24 @@ function record(winner) {
     friend = !!net?.on;
   wonBy = winner;
   lastTape = null;
+  // there's nothing to review when he makes up the moves
+  if (foe.cheats && !friend) {
+    if (!h.length) return '';
+    log.push({
+      at: Date.now(),
+      vs: foe.id,
+      r: winner === me ? 1 : winner ? 0 : 0.5,
+      me,
+      kind,
+      n: h.length,
+      rate: 0,
+    });
+    keepLog();
+    const t = log.filter((x) => x.vs === foe.id).length;
+    return t > 1
+      ? `baby ${t}, you ${log.filter((x) => x.vs === foe.id && x.r === 1).length}`
+      : 'doesn’t count, he cheated';
+  }
   if (h.length < 4) return '';
   const r = winner === me ? 1 : winner ? 0 : 0.5,
     rated = !friend && !undone,

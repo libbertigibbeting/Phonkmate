@@ -96,3 +96,24 @@ export const PIECES = {
     boss: ['is he new?', 'i asked for a GOOD player', 'we’re doomed'],
   },
 };
+
+// against the baby they say these instead half the time
+export const NANNY = {
+  mine: [
+    'it’s a BABY',
+    'why is he staring at me',
+    'he drooled on me',
+    'where are his parents',
+    'we can take him. he can’t even walk',
+    'he’s smiling. i don’t like it',
+    'is he allowed to do that??',
+  ],
+  his: [
+    'i’m so sticky',
+    'he had me in his mouth',
+    'i work for a baby',
+    'he chewed my base',
+    'don’t make him cry',
+  ],
+  panic: ['HEY THAT’S ILLEGAL', 'REF??', 'he can’t DO that', 'WHAT', 'call his mom'],
+};

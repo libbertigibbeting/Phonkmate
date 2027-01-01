@@ -241,6 +241,43 @@ const FACE = {
       o(37, 84, 3.8, '#ff2a33', thin(2))
     );
   },
+  baby(m) {
+    const evil = m === 'shock',
+      eye = (x) =>
+        evil
+          ? o(x, 50, 9, '#ff2a33') +
+            o(x, 50, 4, '#fff', none) +
+            p(`M${x - 26} 50l26-2.500 26 2.500-26 2.500z`, '#ff8a90', none)
+          : m === 'happy'
+            ? p(`M${x - 9} 52q9-11 18 0`, 'none', thin(4.5))
+            : o(x, 50, 9.5, INK) + o(x - 3, 46.5, 3.2, '#fff', none) + o(x + 3, 54, 1.6, '#fff', none);
+    return (
+      p('M24 102q2-18 18-21h16q16 3 18 21z', BODY) +
+      p('M31 80q19 12 38 0 6 14-6 22H37Q25 94 31 80z', '#7f95ff') +
+      `<g transform="translate(41.500 84) scale(.4)">${p('M13 40h18q0-12-6-16 5-3 2-9a7 7 0 1 0-10 0q-3 6 2 9-6 4-6 16z', '#fff', thin(5))}</g>` +
+      o(13, 55, 7.5, BODY) +
+      o(87, 55, 7.5, BODY) +
+      p('M50 12C22 12 11 34 13 53c2 20 18 31 37 31s35-11 37-31C89 34 78 12 50 12z', BODY) +
+      p('M50 13c-9-1-10-12-1-11 7 1 6 9 0 8', 'none', thin(4)) +
+      eye(33) +
+      eye(67) +
+      (evil
+        ? p('M20 36l20 6M80 36l-20 6', 'none', thin(4.5))
+        : m === 'mad'
+          ? p('M24 38l16-5M76 38l-16-5', 'none', thin(4))
+          : '') +
+      (evil ? '' : o(22, 63, 5, '#ff9fb0', none) + o(78, 63, 5, '#ff9fb0', none)) +
+      (m === 'happy'
+        ? p('M35 62q15 5 30 0 0 16-15 16T35 62z', '#ff2a33') + p('M47 64h7v6h-7z', '#fff', thin(1.8))
+        : m === 'mad'
+          ? p('M37 76q0-13 13-13t13 13q-13 5-26 0z', '#ff2a33') +
+            p('M28 60q-5 12-3 24M72 60q5 12 3 24', 'none', thin(9)) +
+            p('M28 60q-5 12-3 24M72 60q5 12 3 24', 'none', thin(4.5, '#27d6ee'))
+          : p('M37 68q0-8 13-8t13 8-13 8-13-8z', '#ff2a33') +
+            o(50, 68, 4, '#fff') +
+            `<g class="suck">${o(50, 77, 6.5, 'none', thin(7))}${o(50, 77, 6.5, 'none', thin(3, '#7f95ff'))}</g>`)
+    );
+  },
 };
 export const face = (id, mood = 'calm') =>
   `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${FACE[id](mood)}</g></svg>`;
