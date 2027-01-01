@@ -1,5 +1,5 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=7';
+import { BOTS } from './bots.js?v=8';
 import { face } from './faces.js?v=7';
 import { PIECES, NANNY } from './pieces.js?v=7';
 const $ = (i) => document.getElementById(i),

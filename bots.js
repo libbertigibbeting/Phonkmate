@@ -282,7 +282,7 @@ export const BOTS = [
   {
     id: 'jayden',
     piece: 'wk',
-    name: 'jayden',
+    name: 'lil ragebait',
     level: 2,
     rating: 1300,
     shown: '????',
@@ -352,7 +352,7 @@ export const BOTS = [
     up: ['its giving loser', 'you can still resign btw', 'should i close my eyes'],
     down: ['im letting you feel good', 'this is the part where you think youre winning', 'im lulling you'],
     low: ['ur clock lol', 'im gonna win by doing nothing'],
-    win: ['EZ', 'and i wasnt even trying', 'go tell your mom you lost to a jayden', 'gg no re'],
+    win: ['EZ', 'and i wasnt even trying', 'go tell your mom you lost to lil ragebait', 'gg no re'],
     loss: [
       'i let you',
       'i LET you. say thank you',
