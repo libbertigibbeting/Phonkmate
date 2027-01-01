@@ -3,158 +3,169 @@
   <head>
     <meta charset="utf-8" />
     <title>Phonkmate</title>
-    <meta
-      name="description"
-      content="Chess with phonk edits. Find the mate, play the bot or play a friend."
-    />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Chess with phonk edits. Daily mate, bots that talk back, play a friend, turn your own games into edits." />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b090a" />
+    <link rel="icon" href="wn.svg" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <filter id="b1">
-        <feTurbulence baseFrequency=".035" numOctaves="2" seed="2" />
-        <feDisplacementMap in="SourceGraphic" scale="2.5" />
-      </filter>
-      <filter id="b2">
-        <feTurbulence baseFrequency=".035" numOctaves="2" seed="7" />
-        <feDisplacementMap in="SourceGraphic" scale="2.5" />
-      </filter>
-      <filter id="b3">
-        <feTurbulence baseFrequency=".035" numOctaves="2" seed="13" />
-        <feDisplacementMap in="SourceGraphic" scale="2.5" />
-      </filter>
-    </svg>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
-    <main id="app">
-      <header id="top">
+
+    <div id="home">
+      <header>
         <h1 class="logo">
-          phonkmate<svg class="cr" viewBox="0 0 46 36">
-            <path d="M7 33 2 9l12 13L22 3l10 19L44 7l-4 25q-16-4-33 1" /></svg
-          ><svg class="ln" viewBox="0 0 300 16" preserveAspectRatio="none">
+          phonkmate
+          <svg class="cr" viewBox="0 0 46 36"><path d="M7 33 2 9l12 13L22 3l10 19L44 7l-4 25q-16-4-33 1" /></svg>
+          <svg class="ln" viewBox="0 0 300 16" preserveAspectRatio="none">
             <path d="M3 9C60 2 130 5 188 4s84 2 109-2M36 14c70-5 150-3 214-5" />
           </svg>
         </h1>
-        <div id="score" role="status"></div>
+        <button id="gear" class="ico" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h11M20 18h1" /><circle cx="15" cy="6" r="2.500" /><circle cx="9" cy="12" r="2.500" /><circle cx="17" cy="18" r="2.500" /></svg>
+        </button>
+      </header>
+      <button id="daily" class="day">
+        <span class="mini" id="mini" aria-hidden="true"></span>
+        <span><b>daily mate</b><em id="dInfo">3 boards, same for everyone</em></span>
+      </button>
+      <div class="tiles">
+        <button id="rush" disabled><img src="wq.svg" alt="" /><b>mate streak</b><em id="rInfo">loading</em></button>
+        <button id="bots"><img src="wn.svg" alt="" /><b>play a bot</b><em>they talk back</em></button>
+        <button id="friend"><img src="wk.svg" alt="" /><b>play a friend</b><em>send them a link</em></button>
+        <button id="cut"><img src="wb.svg" alt="" /><b>your games</b><em>review it, make edits</em></button>
+      </div>
+      <button id="cont" class="row" hidden></button>
+      <button id="stats" class="row"><span>your stats</span><em id="sInfo"></em></button>
+      <a class="row" href="https://store.steampowered.com/app/5088220" target="_blank" rel="noopener"><span>i’m also making a game, KRAVN</span><em>wishlist it</em></a>
+    </div>
+
+    <main id="app" hidden>
+      <header id="top">
+        <button id="back" class="ico" aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg></button>
+        <h2 id="title"></h2>
+        <div id="talk" role="status" aria-live="polite"></div>
       </header>
       <section id="left" aria-label="Board">
-        <div class="pl" id="pT">
-          <i></i><b></b>
-          <div class="cap"></div>
-          <div class="st"></div>
-        </div>
-        <div
-          id="bd"
-          tabindex="0"
-          role="application"
-          aria-label="Chess board. Arrow keys move the cursor, Enter picks up or places a piece."
-        ></div>
-        <div class="pl" id="pB">
-          <i></i><b></b>
-          <div class="cap"></div>
-          <div class="st"></div>
-        </div>
+        <div class="pl" id="pT"><i></i><b></b><div class="cap"></div><div class="st"></div></div>
+        <div id="bd" tabindex="0" role="application" aria-label="Chess board. Arrow keys move the cursor, Enter picks up or places a piece."></div>
+        <div class="pl" id="pB"><i></i><b></b><div class="cap"></div><div class="st"></div></div>
       </section>
       <aside id="side">
-        <div class="pane" id="menu">
-          <button class="tr big" id="rush" disabled>
-            <svg viewBox="0 0 300 64" preserveAspectRatio="none">
-              <path
-                d="M4 12C40 2 96 9 150 5s112-4 143 3c7 8-3 15 4 25s-5 17-2 25c-52 7-98-1-148 3S48 65 6 58C-3 48 8 41 2 31S9 18 4 12M14 62l3 13 3-12M221 60l4 21 4-20M262 59l2 9 3-9"
-              /></svg
-            ><span>loading</span>
-          </button>
-          <button class="tr" id="play" disabled>play the bot, as</button>
-          <div class="seg" role="group" aria-label="Your side against the bot">
-            <button data-s="w" aria-pressed="true">white</button
-            ><button data-s="r" aria-pressed="false">either</button
-            ><button data-s="b" aria-pressed="false">black</button>
-          </div>
-          <button class="tr" id="friend" hidden>play a friend</button>
-          <button class="tr" id="testB" disabled>test the edits</button>
-          <button class="tr" id="cont" hidden>keep going, last game</button
-          ><button class="tr" id="calm2" aria-pressed="false">flashing: on</button>
-          <p class="fine">
-            Loud, and it flashes a lot. Turn flashing off if that’s a problem for you.<br />Music: sub_clair,
-            sosin, apalonbeats, the_mountain. Pieces: Colin M.L. Burnett,
-            <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a>. Clicks: Kenney.
-          </p>
+        <div id="info"><div id="msg" role="status" aria-live="polite"></div><div id="sub"></div></div>
+        <div id="moves" aria-label="Moves"></div>
+        <div id="tape" hidden>
+          <canvas id="wave" tabindex="0" role="slider" aria-label="Moves of the game"></canvas>
+          <div id="mvl"></div>
+          <div id="sum"></div>
         </div>
-        <div class="pane" id="net" hidden>
-          <h2>play a friend</h2>
-          <p id="np" role="status"></p>
-          <button class="tr big" id="nb" hidden></button><button class="tr" id="nx">back</button>
+        <div id="list" hidden></div>
+        <div class="keys" id="keys">
+          <button id="undo"><svg viewBox="0 0 24 18"><path d="M12 1v16L1 9zM23 1v16L12 9z" /></svg><span>take back</span></button>
+          <button id="giveup"><svg viewBox="0 0 24 18"><path d="M5 1h2v16H5zM8 1h12l-4 4.500L20 10H8z" /></svg><span>give up</span></button>
+          <button id="snd"><svg viewBox="0 0 24 18"><path d="M1 6h5l7-5v16l-7-5H1zM16 4h2.500v10H16zM21 1h2.500v16H21z" /></svg><span>sound</span></button>
         </div>
-        <div class="pane" id="tests" hidden>
-          <h2>test the edits</h2>
-          <div class="g"></div>
-          <button class="tr" id="testX">back</button>
-        </div>
-        <div class="pane" id="game" hidden>
-          <div id="msg" role="status" aria-live="polite"></div>
-          <div id="moves" aria-label="Moves"></div>
-          <div class="sp"></div>
-        </div>
-        <div id="tape" aria-hidden="true">
-          <svg viewBox="0 0 40 40">
-            <circle cx="20" cy="20" r="18" />
-            <circle cx="20" cy="20" r="7" />
-            <path d="M20 2v8M35.600 29l-7-4M4.400 29l7-4" /></svg
-          ><svg viewBox="0 0 40 40">
-            <circle cx="20" cy="20" r="18" />
-            <circle cx="20" cy="20" r="7" />
-            <path d="M20 2v8M35.600 29l-7-4M4.400 29l7-4" />
-          </svg>
-        </div>
-        <div class="keys">
-          <button id="undo">
-            <svg viewBox="0 0 24 18"><path d="M12 1v16L1 9zM23 1v16L12 9z" /></svg
-            ><span>take back</span></button
-          ><button id="menuB">
-            <svg viewBox="0 0 24 18"><path d="M4 1h16v16H4z" /></svg>menu</button
-          ><button id="snd">
-            <svg viewBox="0 0 24 18">
-              <path d="M1 6h5l7-5v16l-7-5H1zM16 4h2.500v10H16zM21 1h2.500v16H21z" /></svg
-            ><span>sound</span></button
-          ><button id="calm">
-            <svg viewBox="0 0 24 18"><path d="M14 0 4 11h7l-2 7L20 7h-7z" /></svg><span>flashing</span>
-          </button>
+        <div class="keys" id="deck" hidden>
+          <button id="prev" aria-label="Previous move"><svg viewBox="0 0 24 18"><path d="M5 1h3v16H5zM20 1v16L9 9z" /></svg></button>
+          <button id="run" aria-label="Play the game"><svg viewBox="0 0 24 18"><path d="M6 1v16l14-8z" /></svg></button>
+          <button id="next" aria-label="Next move"><svg viewBox="0 0 24 18"><path d="M16 1h3v16h-3zM4 1v16l11-8z" /></svg></button>
+          <button id="mkEdit"><svg viewBox="0 0 24 18"><path d="M14 0 4 11h7l-2 7L20 7h-7z" /></svg><span>edit it</span></button>
+          <button id="mkClip"><svg viewBox="0 0 24 18"><path d="M9 0h6v8h5l-8 8-8-8h5zM3 16h18v2H3z" /></svg><span>save it</span></button>
         </div>
       </aside>
     </main>
 
-    <div id="stage" aria-hidden="true">
-      <canvas id="cv"></canvas>
-      <div id="cap"></div>
-    </div>
-    <section class="sheet" id="end" hidden>
-      <div class="pane card">
+    <div id="stage" aria-hidden="true"><canvas id="cv"></canvas><div id="cap"></div></div>
+
+    <section class="sheet low" id="end" hidden>
+      <div class="card">
         <h2 id="eh"></h2>
         <p id="ep"></p>
-        <div id="rank"></div>
-        <button class="tr big" id="again">again</button
-        ><button class="tr" id="clip">save it as a video</button
-        ><button class="tr" id="replay">watch it again</button><button class="tr" id="copy">copy score</button
-        ><button class="tr" id="menuE">menu</button>
+        <p id="rank"></p>
+        <button class="big" id="again">again</button>
+        <div class="two">
+          <button id="rev">review</button><button id="clip">save video</button><button id="replay">watch again</button
+          ><button id="copy">share</button><button id="menuE">menu</button>
+        </div>
+        <a class="fine" href="https://store.steampowered.com/app/5088220" target="_blank" rel="noopener">liked this? i’m making KRAVN, wishlist it on Steam</a>
       </div>
     </section>
+
+    <section class="sheet" id="setup" role="dialog" aria-label="Set up a game" hidden>
+      <div class="card">
+        <header><h2 id="sh"></h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <div id="who"></div>
+        <h3>clock</h3>
+        <div class="seg" id="sTime"></div>
+        <h3>type</h3>
+        <div class="seg" id="sType"></div>
+        <p class="fine" id="tyInfo"></p>
+        <h3>you play</h3>
+        <div class="seg" id="sSide"></div>
+        <div class="stick"><button class="big" id="go">play</button></div>
+      </div>
+    </section>
+
+    <section class="sheet" id="net" role="dialog" aria-label="Play a friend" hidden>
+      <div class="card">
+        <header><h2 id="nh">play a friend</h2><button class="ico x" id="nx" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <p id="np" role="status"></p>
+        <button class="big" id="nb" hidden></button>
+      </div>
+    </section>
+
+    <section class="sheet" id="paste" role="dialog" aria-label="Your games" hidden>
+      <div class="card">
+        <header><h2>your games</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <p>Paste the moves, or a lichess link. On chess.com it’s under share, then PGN.</p>
+        <textarea id="pgn" rows="5" aria-label="Moves or link" placeholder="1. e4 e5 2. Nf3 ..." spellcheck="false" autocapitalize="off"></textarea>
+        <p id="pErr" role="alert"></p>
+        <button class="big" id="pGo">review it</button>
+        <div id="old"></div>
+      </div>
+    </section>
+
+    <section class="sheet" id="nums" role="dialog" aria-label="Your stats" hidden>
+      <div class="card">
+        <header><h2>your stats</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <div id="numsIn"></div>
+      </div>
+    </section>
+
+    <section class="sheet" id="sett" role="dialog" aria-label="Settings" hidden>
+      <div class="card">
+        <header><h2>settings</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <h3>sound</h3>
+        <div class="seg" id="sSnd"></div>
+        <h3>flashing and fast cuts</h3>
+        <div class="seg" id="sCalm"></div>
+        <h3>edit style</h3>
+        <div class="seg" id="sStyle"></div>
+        <p class="fine">Get longer mate streaks to unlock the rest.</p>
+        <button class="row" id="testB"><span>watch every edit</span></button>
+        <p class="fine">
+          Music: sub_clair, sosin, apalonbeats, the_mountain. Pieces: Colin M.L. Burnett,
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a>. Clicks: Kenney.
+        </p>
+      </div>
+    </section>
+
     <section class="sheet" id="clipS" role="dialog" aria-label="Your clip" hidden>
-      <div class="pane card">
+      <div class="card">
         <video id="vid" controls loop playsinline></video>
         <p id="vp"></p>
-        <button class="tr big" id="save">save video</button><button class="tr" id="vx">close</button>
+        <button class="big" id="save">save video</button>
+        <div class="two"><button id="vx">close</button></div>
       </div>
     </section>
+
     <section class="sheet" id="promo" role="dialog" aria-label="Promote pawn" hidden>
-      <div class="pane card">
+      <div class="card">
         <h2>promote</h2>
-        <div class="two">
+        <div class="four">
           <button data-p="q" aria-label="Queen"></button><button data-p="r" aria-label="Rook"></button
           ><button data-p="b" aria-label="Bishop"></button><button data-p="n" aria-label="Knight"></button>
         </div>
