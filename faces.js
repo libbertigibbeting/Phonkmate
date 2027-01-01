@@ -192,6 +192,55 @@ const FACE = {
       )
     );
   },
+  jayden(m) {
+    const eye = (x, k) =>
+      m === 'happy'
+        ? p(`M${x - 9} 58q9-10 18 0`, 'none', thin(4.5))
+        : m === 'shock'
+          ? o(x, 56, 10, '#fff') + o(x, 56, 1.8, INK, none)
+          : p(
+              k ? `M${x - 7.5} 52h15a8.5 8.5 0 1 1-15 0z` : `M${x - 8.5} 56.5h17a8.5 8.5 0 0 1-17 0z`,
+              '#fff',
+            ) +
+            `<g class="pup">${o(x + 2, k ? 57.5 : 60, k ? 3.4 : 2.6, INK, none)}</g>` +
+            p(k ? `M${x - 10} 52h20` : `M${x - 11} 56.5h21`, 'none', thin(4)) +
+            (m === 'mad' && k ? p(`M${x + 4} 68l4 2-4 2 4 2`, 'none', thin(2, '#ff2a33')) : '');
+    return (
+      p('M15 102q2-17 20-20h30q18 3 20 20z', '#7dea35') +
+      p('M36 82q14 15 28 0', 'none', thin(4)) +
+      p('M42 89v10M58 89v10', 'none', thin(3)) +
+      p('M25 42q25-9 50 0l-3 32q-22 17-44 0z', BODY) +
+      `<g transform="rotate(-9 50 40)">` +
+      p('M50 21V4M42.500 10.500h15', 'none', thin(8)) +
+      p('M50 21V4M42.500 10.500h15', 'none', thin(3, '#7dea35')) +
+      p('M50 30C44 10 13 12 17 32q2 9 11 13q22-7 44 0q9-4 11-13C87 12 56 10 50 30z', BODY) +
+      p('M28 45q22-7 44 0l-1 6q-21-6-42 0z', '#7dea35') +
+      p('M50 30v9', 'none', thin(3)) +
+      `</g>` +
+      eye(39, 0) +
+      eye(63, 1) +
+      p(
+        m === 'mad' ? 'M28 48l18 3M54 51l18-5' : m === 'shock' ? 'M29 43l16-4M56 39l16 4' : 'M54 46q9-9 19-2',
+        'none',
+        thin(4.5),
+      ) +
+      (m === 'happy'
+        ? p('M34 66q17 5 33-3q0 17-15 17t-18-14z', '#ff2a33') +
+          p('M35 66q16 5 31-3l-1 5q-14 6-29 2z', '#fff', thin(1.8)) +
+          p('M28 61q-5 8-1 10t4-3zM74 59q6 7 2 10t-5-3z', '#27d6ee', thin(2))
+        : m === 'mad'
+          ? p('M36 68q15-3 31-3l-2 9q-13 4-27 1z', '#fff') +
+            p('M44 67.500v8M52 66.500v9M60 65.800v8.500', 'none', thin(1.8))
+          : m === 'shock'
+            ? p('M46 73q5-4 9 0', 'none', thin(3.5))
+            : p('M37 70q16 7 32-8', 'none', thin(4)) +
+              p('M50 72q8-1 11-4q5 12-3 13t-8-9z', '#ff2a33', thin(2.5)) +
+              p('M66 60q5 0 5 5', 'none', thin(3))) +
+      p('M20 50q-9 0-9 11t9 11q5 0 5-4V54q0-4-5-4zM80 50q9 0 9 11t-9 11q-5 0-5-4V54q0-4 5-4z', '#2b2528') +
+      p('M15 72q3 13 20 12', 'none', thin(3)) +
+      o(37, 84, 3.8, '#ff2a33', thin(2))
+    );
+  },
 };
 export const face = (id, mood = 'calm') =>
   `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${FACE[id](mood)}</g></svg>`;

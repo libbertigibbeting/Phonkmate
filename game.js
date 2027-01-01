@@ -1,6 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js';
-import { face } from './faces.js';
+import { BOTS } from './bots.js?v=5';
+import { face } from './faces.js?v=5';
+import { PIECES } from './pieces.js?v=5';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1756,6 +1757,7 @@ function marks() {
   const l = game.history({ verbose: true }).pop();
   if (kind === 'hill' && !rush) for (const s of MIDDLE) el('hill', s);
   for (const [s, p] of Object.entries(pcs)) p.classList.toggle('up', s === sel);
+  lifted(sel);
   for (const s of [l?.from, l?.to, sel]) if (s) el('hl', s);
   if (pre) for (const s of [pre.from, pre.to]) el('hl pm', s);
   if (sel) {
@@ -1783,7 +1785,7 @@ function person(c) {
   if (rush) return { name: c === me ? 'you' : side(c), sub: c === me ? side(c) : '', pic: c + 'k' };
   if (c === me) return { name: 'you', sub: side(c), pic: c + 'k' };
   if (net?.on) return { name: 'friend', sub: side(c), pic: c + 'k' };
-  return { name: foe.name, sub: foe.rating, pic: 'fc', colour: foe.colour };
+  return { name: foe.name, sub: foe.shown || foe.rating, pic: 'fc', colour: foe.colour };
 }
 const faces = () => {
   for (const [p, c] of [
@@ -1903,25 +1905,171 @@ async function weigh(mv) {
   if (!r || my !== gen) return;
   ev[i] = { ...r, fen };
   if (!mv || over) return;
-  if (mv.color === me && lossOf(ev[i - 1], ev[i], mv) > 20) {
-    talk('hang', { odds: 0.8 });
+  theirs = game.turn() === me ? -r.cp : r.cp;
+  if (lossOf(ev[i - 1], ev[i], mv) > 20) {
+    const s = exposed(mv.color) || mv.to;
+    if (mv.color === me) {
+      chirp(s, 'hang', { odds: 0.9 });
+      later(() => talk('hang', { odds: 0.8 }), 700);
+    } else if (chirp(s, 'boss', { odds: 0.75 })) later(() => talk('reply', { t: game.get(s)?.type }), 1500);
     return;
   }
   // once a game they mention how it's going
-  const theirs = game.turn() === me ? -r.cp : r.cp;
   if (Math.abs(theirs) > 550 && i > 9 && !told.has('score')) {
     told.add('score');
     talk(theirs > 0 ? 'up' : 'down');
   }
 }
+let theirs = 0;
+
+// the pieces talk too
+let chatty = store.get('chat') !== '0',
+  chirped = 0,
+  picks = [null, 0],
+  wasSel = null;
+function chirp(s, k, { odds = 1, now } = {}) {
+  const q = s && game.get(s),
+    L = q && PIECES[q.type][k];
+  if (!L || !chatty || !pcs[s] || rush || rv || demo || menu || over || E || Math.random() > odds) return '';
+  if (!now && performance.now() - chirped < 2400) return '';
+  chirped = performance.now();
+  bd.querySelectorAll('.say').forEach((e) => e.remove());
+  const fresh = L.filter((x) => !spoken.includes(x)),
+    l = rnd(fresh.length ? fresh : L),
+    [x, y] = xy(s),
+    b = document.createElement('div'),
+    at = (x / 7) * 100;
+  spoken.push(l);
+  b.className = 'say ' + q.color + (y ? '' : ' under');
+  b.textContent = l;
+  b.style.cssText = `left:${x * 12.5 + 1 + (x / 7) * 10.5}%;--at:${clamp(at, 11, 89)}%;translate:${-at}% 0;${y ? `bottom:${(8 - y) * 12.5 + 0.6}%` : 'top:13.1%'}`;
+  bd.append(b);
+  const pitch = PIECES[q.type].pitch * (q.color === me ? 1 : 0.9);
+  for (let i = 0; i < Math.min(7, l.length / 2.5); i++)
+    setTimeout(
+      () => b.isConnected && sfx('move' + (1 + (i % 3)), 0.2, pitch * (0.9 + Math.random() * 0.25)),
+      i * 52,
+    );
+  if (!calm)
+    pcs[s].animate(
+      [{ scale: 1 }, { scale: '1.16 .8' }, { scale: '.9 1.18' }, { scale: '1.06 .95' }, { scale: 1 }],
+      { duration: 380 },
+    );
+  setTimeout(
+    () => {
+      b.classList.add('gone');
+      setTimeout(() => b.remove(), 160);
+    },
+    1500 + l.length * 48,
+  );
+  return l;
+}
+const menOf = (c) => game.board().flatMap((row) => row.filter((p) => p?.color === c));
+// the most valuable piece that can just be taken
+const exposed = (c) =>
+  menOf(c)
+    .filter((p) => {
+      const hit = p.type !== 'k' && game.attackers(p.square, other(c));
+      return (
+        hit.length &&
+        (!game.attackers(p.square, c).length || hit.some((h) => VAL[game.get(h).type] < VAL[p.type]))
+      );
+    })
+    .sort((a, b) => VAL[b.type] - VAL[a.type])[0]?.square;
+const near = (s, c) => {
+  const [x, y] = xy(s),
+    d = (p) => {
+      const [a, b] = xy(p.square);
+      return Math.hypot(a - x, b - y);
+    };
+  return menOf(c)
+    .filter((p) => p.square !== s)
+    .sort((a, b) => d(a) - d(b))[0]?.square;
+};
+function banter(mv) {
+  const c = mv.color,
+    them = other(c),
+    n = game.history().length,
+    up = c === 'w' ? '7' : '2';
+  if (game.inCheck()) {
+    chirp(menOf(them).find((p) => p.type === 'k').square, 'check', { odds: 0.85 });
+    return;
+  }
+  if (mv.promotion) {
+    chirp(mv.to, 'promo');
+    return;
+  }
+  if (mv.captured) {
+    if (Math.random() < 0.5) chirp(mv.to, 'take', { odds: 0.7 });
+    else chirp(near(mv.to, them), 'widow', { odds: 0.8 });
+    return;
+  }
+  if (/[kq]/.test(mv.flags)) {
+    chirp(mv.to, 'castle');
+    return;
+  }
+  const hot = c !== me && exposed(me);
+  if (hot && VAL[game.get(hot).type] > 2 && chirp(hot, 'danger', { odds: 0.6 })) return;
+  if (mv.piece === 'p' && mv.to[1] === up && chirp(mv.to, 'near', { odds: 0.9 })) return;
+  if (c !== me && n > 24 && !told.has('corner')) {
+    const s = ['a', 'h']
+      .map((f) => f + (me === 'w' ? 1 : 8))
+      .find((s) => game.get(s)?.type === 'r' && game.get(s).color === me);
+    if (s && chirp(s, 'corner')) {
+      told.add('corner');
+      return;
+    }
+  }
+  chirp(mv.to, 'move', { odds: 0.16 });
+}
+// lifting the same piece over and over annoys it
+function lifted(s) {
+  if (s === wasSel) return;
+  wasSel = s;
+  if (!s) return;
+  const p = pcs[s];
+  picks = picks[0] === p ? [p, picks[1] + 1] : [p, 1];
+  if (picks[1] > 2) {
+    picks[1] = 0;
+    chirp(s, 'poke', { now: true });
+  } else chirp(s, 'pick', { odds: 0.14 });
+}
 
 // the bot talks
 const MOOD = {
-  happy: ['take', 'bigtake', 'hang', 'check', 'fork', 'promo', 'up', 'win', 'hi', 'back', 'after'],
-  mad: ['lose', 'checked', 'undo', 'down', 'loss', 'slow', 'castle'],
+  happy: [
+    'yap',
+    'chill',
+    'clap',
+    'take',
+    'bigtake',
+    'hang',
+    'check',
+    'fork',
+    'promo',
+    'up',
+    'win',
+    'hi',
+    'back',
+    'after',
+  ],
+  mad: ['reply', 'lockin', 'lose', 'checked', 'undo', 'down', 'loss', 'slow', 'castle'],
   shock: ['bigloss', 'forked', 'sac', 'low', 'poke'],
 };
-const ALWAYS = ['win', 'loss', 'draw', 'hi', 'back', 'after', 'bigtake', 'bigloss', 'poke'];
+const ALWAYS = [
+  'lockin',
+  'reply',
+  'clap',
+  'win',
+  'loss',
+  'draw',
+  'hi',
+  'back',
+  'after',
+  'bigtake',
+  'bigloss',
+  'poke',
+];
 let said = 0,
   hush = 0,
   typing = 0,
@@ -1942,13 +2090,13 @@ function pickLine(k) {
   if (spoken.length > 60) spoken.shift();
   return l.replaceAll('{p}', lost);
 }
-function talk(k, { odds = 1, p } = {}) {
-  if (rush || rv || net?.on || demo || menu || !foe[k] || Math.random() > odds) return '';
-  if (performance.now() - said < 2600 && !ALWAYS.includes(k)) return '';
+function talk(k, { odds = 1, p, t: type } = {}) {
+  if (rush || rv || net?.on || demo || menu || !foe[k] || (Math.random() > odds && !foe.bait)) return '';
+  if (performance.now() - said < (foe.bait ? 1700 : 2600) && !ALWAYS.includes(k)) return '';
   said = performance.now();
   if (p) lost = NAME[p];
   const t = $('talk'),
-    l = pickLine(k),
+    l = pickLine(k).replaceAll('{t}', NAME[type] || 'piece'),
     hit = Object.keys(MOOD).find((m) => MOOD[m].includes(k)) || 'calm';
   clearTimeout(hush);
   clearInterval(typing);
@@ -1986,20 +2134,39 @@ function talk(k, { odds = 1, p } = {}) {
     },
     2600 + l.length * 62,
   );
+  // your side doesn't just take it
+  if (
+    ['take', 'bigtake', 'hang', 'up', 'fork', 'yap'].includes(k) &&
+    !over &&
+    Math.random() < (foe.bait ? 0.45 : 0.3)
+  )
+    later(
+      () => {
+        const q = rnd(menOf(me));
+        if (chirp(q.square, 'retort') && Math.random() < 0.65) later(() => talk('clap', { t: q.type }), 1500);
+      },
+      1400 + l.length * 30,
+    );
   return l;
 }
 
 // clocks
-let beatAt = performance.now(),
+let yapIn = 8000,
+  beatAt = performance.now(),
   idle = 0;
 setInterval(() => {
   const now = performance.now(),
     dt = now - beatAt;
   beatAt = now;
   if (menu || rv || demo || over || hold || E) return;
-  if (!rush && game.turn() === me && (idle += dt) > 30000) {
+  if (foe.bait && !rush && !net?.on && game.turn() === me && now - said > yapIn) {
+    yapIn = 6500 + Math.random() * 6000;
+    talk('yap');
+  }
+  if (!rush && game.turn() === me && (idle += dt) > 24000) {
     idle = 0;
-    talk('slow');
+    if (Math.random() < 0.5) chirp(rnd(menOf(me)).square, 'idle');
+    else talk('slow');
   }
   if (run?.left) {
     run.left -= dt;
@@ -2263,6 +2430,8 @@ async function play(m) {
   else if (lv) talk(mine ? 'lose' : 'take', { odds: 0.75, p });
   else if (p) talk(mine ? 'lose' : 'take', { odds: 0.25, p });
   else if (mine && /[kq]/.test(mv.flags)) talk('castle');
+  later(() => banter(mv), 350);
+  picks = [null, 0];
   if (drawn()) {
     finish('draw', drawn(), null);
     return;
@@ -2300,16 +2469,27 @@ async function answer() {
     hurry = clock ? clamp(left[other(me)] / 30000, 0.12, 1) : 1;
   busy = true;
   hud();
-  const job = {
+  const level = foe.bait ? baitLevel() : foe.level,
+    job = {
       fen: game.fen(),
-      level: foe.level,
+      level,
       kind,
       count: checks(),
-      ms: (foe.level > 4 ? 1100 : 700) * hurry,
+      ms: (level > 4 ? 1100 : 700) * hurry,
     },
-    m = (foe.level > 1 && (await think(job))) || beginner();
+    m = (level > 1 && (await think(job))) || beginner();
   await wait(Math.max(0, (450 + Math.random() * 600) * hurry - performance.now() + at));
   if (my === gen && !over) play({ from: m.from, to: m.to, promotion: m.promotion });
+}
+// plays like a clown until he's losing, then suddenly he's good. some games he just lets you have it
+let locked = false,
+  gift = false;
+function baitLevel() {
+  const was = locked;
+  const late = game.history().length > 50;
+  locked = !gift && (locked ? late || theirs < 250 : theirs < -320 || (late && theirs < 500));
+  if (locked !== was) talk(locked ? 'lockin' : 'chill');
+  return locked ? 5 : theirs > 900 && !gift ? 4 : Math.random() < 0.5 ? 2 : 1;
 }
 function beginner() {
   const ms = game.moves({ verbose: true });
@@ -3218,6 +3398,10 @@ function reset() {
   clearInterval(typing);
   clearTimeout(hush);
   told = new Set();
+  theirs = 0;
+  locked = false;
+  gift = Math.random() < 0.3;
+  wasSel = null;
   $('end').hidden = $('promo').hidden = true;
   if (vibe === Infinity) vibe = 0;
   body.remove('loud');
@@ -3382,7 +3566,7 @@ function setup(what, go, label) {
   if (what === 'bot')
     for (const b of BOTS) {
       const e = document.createElement('button');
-      e.innerHTML = `<i class="${b.piece} fc">${face(b.id)}</i><span><b>${b.name}</b><em>${b.about}</em></span><em>${b.rating}</em>`;
+      e.innerHTML = `<i class="${b.piece} fc">${face(b.id)}</i><span><b>${b.name}</b><em>${b.about}</em></span><em>${b.shown || b.rating}</em>`;
       e.style.setProperty('--c', b.colour);
       e.setAttribute('aria-pressed', b.id === opt.bot);
       e.onclick = () => {
@@ -3562,6 +3746,7 @@ $('undo').onclick = () => {
   if (busy || over || rush) return;
   undone = true;
   talk('undo');
+  later(() => chirp(rnd(menOf(me)).square, 'undo'), 900);
   do game.undo();
   while (game.history().length && game.turn() !== me);
   ev.length = game.history().length + 1;
@@ -3633,6 +3818,10 @@ $('gear').onclick = () => {
     { id: false, name: 'off' },
   ];
   seg('sSnd', onOff, !muted, (v) => sound(!v));
+  seg('sChat', onOff, chatty, (v) => {
+    chatty = v;
+    store.set('chat', +v);
+  });
   seg('sCalm', onOff, !calm, (v) => {
     calm = !v;
     body.toggle('calm', calm);

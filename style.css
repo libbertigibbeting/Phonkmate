@@ -1336,6 +1336,54 @@ body.rec #cap {
   animation: slam 0.3s 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 
+/* piece talk */
+#bd > .say {
+  z-index: 8;
+  top: auto;
+  left: 0;
+  width: max-content;
+  height: auto;
+  max-width: 62%;
+  padding: 7px 11px;
+  background: #fff;
+  color: #0b090a;
+  font-weight: 800;
+  font-size: clamp(14px, 2.1vmin, 18px);
+  line-height: 1.15;
+  border: 2.5px solid #0b090a;
+  transform-origin: var(--at) 100%;
+  animation: chirp 0.2s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+}
+#bd > .say::after {
+  content: "";
+  position: absolute;
+  left: var(--at);
+  top: calc(100% - 1px);
+  width: 14px;
+  height: 9px;
+  margin-left: -7px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 35% 100%);
+}
+#bd > .say.b {
+  background: #0b090a;
+  color: #fff;
+  border-color: #fff;
+}
+#bd > .say.under {
+  transform-origin: var(--at) 0;
+}
+#bd > .say.under::after {
+  top: auto;
+  bottom: calc(100% - 1px);
+  clip-path: polygon(35% 0, 100% 100%, 0 100%);
+}
+#bd > .say.gone {
+  opacity: 0;
+  scale: 0.7;
+  transition: 0.15s;
+}
+
 /* motion */
 #wipe {
   position: fixed;
@@ -1561,6 +1609,12 @@ body:not(.loud) #home .day b {
 #rw {
   transform-origin: 50% 100%;
   animation: rise 0.5s 0.15s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+}
+@keyframes chirp {
+  0% {
+    scale: 0.2 0.5;
+    rotate: -9deg;
+  }
 }
 @keyframes bob {
   0% {
