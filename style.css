@@ -2261,6 +2261,7 @@ body.calm *::after {
 
 /* manga */
 :root[data-t="manga"] {
+  --line: #151314;
   --pg: #f4efe3;
   --pap: #fffdf6;
   --key: #e6dfcf;
@@ -2269,22 +2270,33 @@ body.calm *::after {
   --on: #fffdf6;
   --disp: Ink;
 }
+:root[data-t="noir"] {
+  --line: #f1ece0;
+  --pg: #121011;
+  --pap: #1b1819;
+  --key: #2f2a2b;
+  --ink: #f6f1e5;
+  --dim: #b9b0a6;
+  --on: #fffdf6;
+  --disp: Ink;
+}
 :root[data-t="manga"] body {
   color-scheme: light;
 }
-:root[data-t="manga"] :is(.day, .tiles button, .big, #mine, #talk, .row, .card, .pl, #info, #moves) {
+:root:is([data-t="manga"], [data-t="noir"])
+  :is(.day, .tiles button, .big, #mine, #talk, .row, .card, .pl, #info, #moves) {
   clip-path: none;
-  box-shadow: inset 0 0 0 3px #151314;
+  box-shadow: inset 0 0 0 3px var(--line);
 }
-:root[data-t="manga"] .tiles button:nth-child(odd) {
+:root:is([data-t="manga"], [data-t="noir"]) .tiles button:nth-child(odd) {
   clip-path: polygon(0 0, 100% 0, 97% 100%, 0 100%);
 }
-:root[data-t="manga"] .logo {
+:root:is([data-t="manga"], [data-t="noir"]) .logo {
   text-shadow:
-    2px 2px 0 #fffdf6,
-    -2px 2px 0 #fffdf6,
-    2px -2px 0 #fffdf6,
-    -2px -2px 0 #fffdf6,
+    2px 2px 0 var(--pap),
+    -2px 2px 0 var(--pap),
+    2px -2px 0 var(--pap),
+    -2px -2px 0 var(--pap),
     4px 4px 0 var(--red);
 }
 
@@ -2369,7 +2381,7 @@ body.calm *::after {
 }
 
 /* wide faces need a smaller logo */
-:root[data-t="manga"] .logo {
+:root:is([data-t="manga"], [data-t="noir"]) .logo {
   font-size: clamp(28px, 8.9vw, 56px);
 }
 :root:is([data-t="heat"], [data-t="draft"]) .logo {
@@ -2381,6 +2393,6 @@ body.calm *::after {
 :root:is([data-t="tape"], [data-t="heat"], [data-t="draft"]) .tiles b {
   font-size: 21px;
 }
-:root:is([data-t="tape"], [data-t="heat"], [data-t="draft"], [data-t="manga"]) .day b {
+:root:is([data-t="tape"], [data-t="heat"], [data-t="draft"], [data-t="manga"], [data-t="noir"]) .day b {
   font-size: clamp(28px, 8.6vw, 44px);
 }

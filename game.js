@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=16';
-import { face } from './faces.js?v=16';
-import { PIECES, NANNY } from './pieces.js?v=16';
+import { BOTS } from './bots.js?v=17';
+import { face } from './faces.js?v=17';
+import { PIECES, NANNY } from './pieces.js?v=17';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -54,6 +54,17 @@ const THEMES = {
     board: 'paper',
     set: 'tall',
   },
+  noir: {
+    th: 2,
+    name: 'manga dark',
+    font: 'Ink',
+    dark: true,
+    pal: ['#121011', '#2b2728', '#f1ece0', '#f1ece0'],
+    eq: ['#1f1b1c', '#332e2f'],
+    accent: '#ff2a3c',
+    board: 'ink',
+    set: 'tall',
+  },
   arcade: {
     th: 3,
     font: 'Pixel',
@@ -94,6 +105,7 @@ const BOARDS = {
     grape: ['#dccff0', '#6a45a8'],
     frost: ['#e3eef4', '#6f9dbd'],
     paper: ['#f7f2e6', '#a9a294'],
+    ink: ['#e6e0d3', '#5b5551'],
     dusk: ['#b9bfe0', '#4a4f96'],
     night: ['#8f7fb8', '#3b2668'],
     plan: ['#7fa6df', '#2b5bb0'],
@@ -4567,7 +4579,7 @@ function looks() {
       {
         '--a': x.pal[0],
         '--b': x.accent,
-        '--c': id === 'manga' ? x.pal[1] : x.pal[3],
+        '--c': x.font === 'Ink' ? x.pal[1] : x.pal[3],
         '--d': id === 'manga' ? '#1a1819' : '#f4f0e8',
         '--f': x.font,
       },
@@ -5661,8 +5673,10 @@ const SCENE = [
   // ink and screentone
   (o) => {
     const { w, h } = o,
-      q = Math.max(5, w / 74);
-    bx.fillStyle = '#1a1819';
+      q = Math.max(5, w / 74),
+      paper = skin.pal[0],
+      ink = skin.pal[2];
+    bx.fillStyle = skin.dark ? '#5a5351' : ink;
     for (let yy = 0; yy * q < h; yy++)
       for (let xx = 0; xx * q < w; xx++) {
         const px = (xx + (yy % 2) / 2) * q,
@@ -5675,9 +5689,10 @@ const SCENE = [
           bx.fill();
         }
       }
+    if (skin.dark) bx.fillStyle = '#3d3738';
     rays(o, 46, 0.66, 0.55);
-    stamp('#f4efe3', o.x + o.j() * 0.4, o.y, o.s * 1.045);
-    stamp('#1a1819', o.x + o.j() * 0.4, o.y, o.s);
+    stamp(skin.dark ? ink : paper, o.x + o.j() * 0.4, o.y, o.s * (skin.dark ? 1.025 : 1.045));
+    stamp(skin.dark ? paper : ink, o.x + o.j() * 0.4, o.y, o.s);
     const keep = g,
       [ex, ey] = EYES.n,
       x = o.x + (ex - 0.5) * o.s,
