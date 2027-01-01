@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=12';
-import { face } from './faces.js?v=12';
-import { PIECES, NANNY } from './pieces.js?v=12';
+import { BOTS } from './bots.js?v=13';
+import { face } from './faces.js?v=13';
+import { PIECES, NANNY } from './pieces.js?v=13';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1919,7 +1919,13 @@ function openingOf(moves) {
   const g = new Chess();
   let name = '';
   for (const m of moves.slice(0, 40)) {
-    g.move(m);
+    try {
+      g.move(m);
+    } catch {
+      // began from some other position
+      name = '';
+      break;
+    }
     name = BOOK[hash(g.fen().split(' ').slice(0, 3).join(' ')).toString(36)] || name;
   }
   named.set(key, name);
@@ -4745,7 +4751,10 @@ function analysed() {
     cutNow();
   };
   s.append(hot);
-  const op = ['pawns', 'mixed'].includes(t.kind) ? '' : openingOf(t.h.map((x) => x.san));
+  const op =
+    ['pawns', 'mixed'].includes(t.kind) || t.h[0]?.before !== new Chess().fen()
+      ? ''
+      : openingOf(t.h.map((x) => x.san));
   if (op) s.append(note(`<span>opening</span><b>${safe(op)}</b>`, 'op'));
   const col = (c) =>
     `<div class="${c === t.me ? 'me' : ''}"><em>${safe(t.names[c])}</em><b>${t.est[c] || '–'}</b><em>${Math.round(t.acc[c])}% accuracy</em></div>`;
