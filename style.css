@@ -140,35 +140,29 @@ svg {
   margin-bottom: 10px;
 }
 .logo {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.08em;
   color: var(--ink);
   text-shadow: 3px 3px 0 var(--red);
   font:
-    400 clamp(48px, 15vw, 66px) / 1 Anton,
+    400 clamp(38px, 11.9vw, 66px) / 1 Anton,
     Impact,
     sans-serif;
   text-transform: uppercase;
   transform: rotate(-3deg);
 }
 .logo svg {
-  position: absolute;
+  flex: none;
+  width: 1.46em;
+  height: 1.33em;
+  margin: -0.1em 0;
+  fill: currentColor;
+  stroke: none;
   overflow: visible;
-  color: var(--red);
 }
-.logo .ln {
-  left: 2%;
-  bottom: -9px;
-  width: 96%;
-  height: 14px;
-  stroke-width: 3.5;
-}
-.logo .cr {
-  width: 36px;
-  height: 28px;
-  left: 50%;
-  top: -23px;
-  stroke-width: 3.2;
-  transform: rotate(9deg);
+.logo :is(g, .eye) {
+  fill: var(--red);
 }
 #gear {
   background: var(--pg);
@@ -591,6 +585,25 @@ svg {
   font-size: 14px;
   text-align: center;
 }
+.keys button.hot {
+  background: var(--red);
+  color: #0b090a;
+}
+.op,
+.ops div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.op {
+  padding: 12px 14px;
+}
+.op b {
+  text-align: right;
+}
+.ops div {
+  padding: 7px 0;
+}
 .keys button:active {
   background: var(--red);
   color: #0b090a;
@@ -858,7 +871,8 @@ svg {
   font-size: 12.5px;
   font-weight: 600;
 }
-#setup.mates :is(h3, #sTime, #sSide) {
+#setup:not(.mates) :is(.pz, #sSet, #setInfo),
+#setup.mates :is(h3:not(.pz), #sTime, #sSide) {
   display: none;
 }
 #who {
@@ -1545,12 +1559,31 @@ svg:has(image) {
   scale: calc(1 + var(--k) * 0.045);
   animation: stamp 0.42s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
-.logo .cr {
-  animation: crown 0.5s 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+/* the mane is an equaliser */
+.logo g path {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: mane 0.47s ease-in-out infinite alternate;
 }
-.logo .ln {
-  stroke-dasharray: 900;
-  animation: ink 0.5s 0.45s ease-out backwards;
+.logo g path:nth-child(2) {
+  animation-duration: 0.35s;
+}
+.logo g path:nth-child(3) {
+  animation-duration: 0.61s;
+}
+.logo g path:nth-child(4) {
+  animation-duration: 0.41s;
+}
+.logo g path:nth-child(5) {
+  animation-duration: 0.53s;
+}
+@keyframes mane {
+  0% {
+    transform: scaleX(0.62);
+  }
+  100% {
+    transform: scaleX(1.12);
+  }
 }
 #gear {
   animation: fromR 0.3s 0.3s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
@@ -1827,21 +1860,6 @@ body:not(.loud) #home .day b {
   }
   75% {
     scale: 1.04;
-  }
-}
-@keyframes crown {
-  0% {
-    translate: 30px -90px;
-    rotate: 190deg;
-    opacity: 0;
-  }
-}
-@keyframes ink {
-  0% {
-    stroke-dashoffset: 900;
-  }
-  100% {
-    stroke-dashoffset: 0;
   }
 }
 @keyframes fromL {

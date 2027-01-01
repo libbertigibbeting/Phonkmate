@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=10';
-import { face } from './faces.js?v=10';
-import { PIECES, NANNY } from './pieces.js?v=10';
+import { BOTS } from './bots.js?v=11';
+import { face } from './faces.js?v=11';
+import { PIECES, NANNY } from './pieces.js?v=11';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1870,6 +1870,10 @@ function hud() {
       m += `<span>${i / 2 + 1}</span><span class="${i === q.length - 1 ? 'l' : ''}">${q[i]}</span><span class="${i + 1 === q.length - 1 ? 'l' : ''}">${q[i + 1] || ''}</span>`;
   $('moves').innerHTML = m;
   $('moves').scrollTop = $('moves').scrollLeft = 1e6;
+  $('draw').hidden = rush;
+  $('draw').disabled =
+    over ||
+    (net?.on ? !net.conn?.open || net.draw === 'mine' : busy || game.turn() !== me || h.length < asked + 10);
   $('undo').hidden = rush || !!net?.on;
   $('undo').disabled = busy || over || !h.some((x) => x.color === me);
   $('giveup').disabled = over;
@@ -1885,18 +1889,44 @@ function hud() {
 function status() {
   const mine = game.turn() === me;
   $('msg').textContent = rush
-    ? side(me) + ' mates in one'
+    ? run.step
+      ? mine
+        ? 'yep, now finish it'
+        : 'yep'
+      : side(me) + SETS[run.set].ask
     : mine
       ? game.inCheck()
         ? 'check'
-        : 'your move'
+        : net?.draw === 'theirs'
+          ? 'they want a draw'
+          : 'your move'
       : !net?.on
         ? foe.name + ' is thinking'
         : net.conn?.open
-          ? 'their move'
+          ? net.draw === 'theirs'
+            ? 'they want a draw'
+            : 'their move'
           : 'they dropped, waiting';
-  $('sub').textContent = rush ? run.sub() : kind !== 'normal' ? TYPES[kind].about : '';
+  $('sub').textContent = rush ? run.sub() : kind !== 'normal' ? TYPES[kind].about : openingNow();
 }
+// what this opening is called
+let BOOK = null;
+const named = new Map();
+function openingOf(moves) {
+  const key = moves.slice(0, 40).join(' ');
+  if (!BOOK || !key) return '';
+  if (named.has(key)) return named.get(key);
+  const g = new Chess();
+  let name = '';
+  for (const m of moves.slice(0, 40)) {
+    g.move(m);
+    name = BOOK[hash(g.fen().split(' ').slice(0, 3).join(' ')).toString(36)] || name;
+  }
+  named.set(key, name);
+  return name;
+}
+// only games that began from the normal setup
+const openingNow = () => (kind === 'pawns' || kind === 'mixed' ? '' : openingOf(game.history()));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // engine
@@ -2370,8 +2400,17 @@ async function play(m) {
     mv = game.move(m),
     mine = mv.color === me,
     won = wonWith(game, mv, rush ? 'normal' : kind),
-    fork = won || rush ? null : forkOf(mv),
+    hit = rush && mine && run.puz.line?.[run.step] === mv.lan,
+    loud = hit && run.type !== 'timed',
+    fork = won || (rush && !loud) ? null : loud ? forks(game, mv) : forkOf(mv),
     sac = won || rush || fork ? null : sacOf(mv);
+  if (net?.draw && (net.draw === 'theirs') === mine) {
+    // playing on means no
+    net.draw = null;
+    offer(mine ? '' : 'they said no');
+    $('draw').classList.remove('hot');
+    if (!mine) later(offer, 1800);
+  }
   if (clock && !rush) left[mv.color] += clock.inc * 1000;
   if (net?.on && mine && net.conn?.open)
     net.conn.send({ t: 'm', from: mv.from, to: mv.to, promotion: mv.promotion || '', left: left[me] });
@@ -2401,7 +2440,13 @@ async function play(m) {
   };
   const lv = won ? 4 : fork || sac ? 3 : { p: 0, n: 1, b: 1, r: 2, q: 3 }[mv.captured],
     dud = broken(),
-    big = ready && !dud && (won || fork || sac || (mv.captured && !rush && lv > 0));
+    big =
+      ready &&
+      !dud &&
+      (won ||
+        fork ||
+        sac ||
+        (mv.captured && (!rush || (loud && run.step === run.puz.line.length - 1)) && lv > 0));
   hud();
   if (won && dud) {
     settle();
@@ -2462,7 +2507,15 @@ async function play(m) {
     if (my !== gen) return;
   }
   if (rush) {
-    fail(mv);
+    if (hit) onwards(mv);
+    else if (mine) fail(mv);
+    else {
+      run.step++;
+      run.at = game.fen();
+      busy = hold = false;
+      marks();
+      hud();
+    }
     return;
   }
   if (demo) return;
@@ -3324,13 +3377,33 @@ const today = () => {
   return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 31)) / 864e5);
 };
 // same seed, same boards, and they get harder as you go
-function boardAt(seed, i) {
-  const step = Math.max(1, Math.floor(mates.length / 50)),
-    far = i >= 50,
-    from = far ? Math.floor(mates.length / 2) : i * step;
-  return mates[from + (hash(seed + ':' + i) % (far ? mates.length - from : step))];
+const SETS = {
+  m1: { name: 'mate in one', ask: ' mates in one', one: 'mate', title: 'checkmate' },
+  m2: { name: 'mate in two', ask: ' mates in two', one: 'mate in two', title: 'checkmate' },
+  fork: { name: 'forks', ask: ' has a fork', one: 'fork', title: 'forked' },
+  pin: { name: 'pins', ask: ' has a pin', one: 'pin', title: 'pinned' },
+  win: { name: 'win a piece', ask: ' wins a piece', one: 'won piece', title: 'got it' },
+  mix: { name: 'mixed', ask: ' to move', one: 'puzzle', title: 'got it' },
+};
+const plural = (n, set) =>
+  n + ' ' + (n === 1 ? SETS[set].one : set === 'm2' ? 'mates in two' : SETS[set].one + 's');
+let tactics = {},
+  mixed = null;
+function pool(set) {
+  if (set === 'mix')
+    return (mixed ||= Object.values({ m1: mates, ...tactics })
+      .flatMap((P) => P.map((z, i) => [i / P.length, z]))
+      .sort((a, b) => a[0] - b[0])
+      .map((x) => x[1]));
+  return tactics[set]?.length ? tactics[set] : mates;
 }
-const dailyAt = (i) => boardAt('day' + today(), [2, 16, 36][i]);
+function boardAt(seed, i, P) {
+  const step = Math.max(1, Math.floor(P.length / 50)),
+    far = i >= Math.min(50, P.length),
+    from = far ? Math.floor(P.length / 2) : i * step;
+  return P[from + (hash(seed + ':' + i) % (far ? P.length - from : step))];
+}
+const dailyAt = (i) => boardAt('day' + today(), [2, 16, 36][i], mates);
 const QUEEN = '♛',
   MISS = '✕';
 const daySaved = () => {
@@ -3342,6 +3415,8 @@ const site = () => location.href.split(/[?#]/)[0];
 function startRun(type, o = {}) {
   run = {
     type,
+    set: type === 'daily' || !SETS[o.set] ? 'm1' : o.set,
+    step: 0,
     seed: o.seed || Math.random().toString(36).slice(2, 7).padEnd(5, 'x'),
     beat: o.beat,
     secs: o.secs,
@@ -3370,10 +3445,18 @@ function nextMate() {
     dayCard();
     return;
   }
-  run.puz = run.type === 'daily' ? dailyAt(run.day.rows.length) : boardAt(run.seed, run.n++);
+  run.puz = run.type === 'daily' ? dailyAt(run.day.rows.length) : boardAt(run.seed, run.n++, pool(run.set));
+  run.step = 0;
+  run.at = run.puz.fen;
   game = new Chess(run.puz.fen);
   me = game.turn();
-  enter({ streak: 'mate streak', timed: 'mate rush', daily: 'daily mate' }[run.type]);
+  enter(
+    run.type === 'daily'
+      ? 'daily mate'
+      : run.set === 'm1'
+        ? { streak: 'mate streak', timed: 'mate rush' }[run.type]
+        : SETS[run.set].name,
+  );
 }
 function solved(mv) {
   run.got++;
@@ -3383,6 +3466,9 @@ function solved(mv) {
     keepDay();
     endCard('checkmate', mv.san, '', run.day.rows.length > 2 ? 'see your result' : 'next board', { edit: 1 });
   } else {
+    const top = saved('tops', {});
+    if (run.type === 'streak' && run.got > (top[run.set] || 0))
+      store.set('tops', JSON.stringify({ ...top, [run.set]: run.got }));
     if (run.type === 'streak' && run.got > best) {
       best = run.got;
       store.set('best', best);
@@ -3390,21 +3476,41 @@ function solved(mv) {
       if (st) unlocked = st.name;
     }
     endCard(
-      'checkmate',
+      run.puz.line && !game.isCheckmate() ? SETS[run.puz.k].title : 'checkmate',
       mv.san,
       tally(run.got) + (unlocked ? `\nnew edit style: ${unlocked}` : ''),
       'next one',
-      {
-        edit: 1,
-      },
+      { edit: game.isCheckmate() },
     );
     unlocked = '';
   }
   hud();
-  $('msg').textContent = 'checkmate';
+  $('msg').textContent = $('eh').textContent;
 }
 let unlocked = '';
-const answerOf = () => run.puz.mate.replace('#', '');
+const uci = (m) => ({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+const answerOf = () =>
+  run.puz.line
+    ? new Chess(run.at).move(uci(run.puz.line[run.step - (run.step % 2)])).san
+    : run.puz.mate.replace('#', '');
+const answerWas = () => (run.puz.line ? 'it was ' + answerOf() : answerOf() + ' was mate');
+// right move, now see what they do about it
+async function onwards(mv) {
+  const my = gen,
+    P = run.puz;
+  run.step++;
+  if (run.step >= P.line.length) {
+    over = true;
+    sfx('impact', 0.4);
+    solved(mv);
+    if (run.type === 'timed') later(nextMate, 450);
+    else later(showEnd, 500);
+    return;
+  }
+  hud();
+  await wait(run.type === 'timed' ? 220 : 420);
+  if (my === gen) play(uci(P.line[run.step]));
+}
 function fail(mv) {
   sfx('impact', 0.5, 0.8);
   if (run.type === 'timed') {
@@ -3432,14 +3538,14 @@ function fail(mv) {
       return;
     }
     endCard(
-      answerOf() + ' was mate',
+      answerWas(),
       'you played ' + mv.san,
       '',
       run.day.rows.length > 2 ? 'see your result' : 'next board',
     );
-  } else endCard(answerOf() + ' was mate', 'you played ' + mv.san, runNote(), 'try again');
+  } else endCard(answerWas(), 'you played ' + mv.san, runNote(), 'try again');
   hud();
-  $('msg').textContent = 'not mate';
+  $('msg').textContent = run.puz.line ? 'nope' : 'not mate';
   $('sub').textContent = '';
   later(showEnd, 450);
 }
@@ -3490,10 +3596,10 @@ function shareText() {
   if (rush && run.type === 'daily')
     return `phonkmate daily ${today()}\n${run.day.rows.join('\n')}\n${site()}`;
   if (rush) {
-    const link = `${site()}#c-${run.seed}-${run.got}${run.secs ? '-' + run.secs : ''}`;
+    const link = `${site()}#c-${run.seed}-${run.got}${run.secs ? '-' + run.secs : ''}${run.set === 'm1' ? '' : '-' + run.set}`;
     return run.type === 'timed'
-      ? `${run.got} mate${run.got === 1 ? '' : 's'} in ${run.secs / 60} min on phonkmate. same boards for you: ${link}`
-      : `${run.got} mate${run.got === 1 ? '' : 's'} in a row on phonkmate. same boards for you: ${link}`;
+      ? `${plural(run.got, run.set)} in ${run.secs / 60} min on phonkmate. same boards for you: ${link}`
+      : `${plural(run.got, run.set)} in a row on phonkmate. same boards for you: ${link}`;
   }
   if (menu) {
     const d = daySaved();
@@ -3725,6 +3831,9 @@ function reset() {
   locked = false;
   gift = Math.random() < 0.3;
   doom = 0;
+  asked = -99;
+  offer();
+  $('draw').classList.remove('hot');
   fuse = 7 + Math.random() * 9;
   body.remove('hush', 'glitch');
   $('gaze').hidden = true;
@@ -3776,7 +3885,7 @@ function front() {
       `<span>keep playing</span><em>vs ${BOTS.find((b) => b.id === s.foe)?.name || 'bot'}</em>`;
   $('sInfo').textContent = log.some((x) => x.rate) ? 'rating ' + rating : 'get a rating';
   if (!mates.length) return;
-  $('rInfo').textContent = best ? 'best ' + best : 'find mate in one';
+  $('rInfo').textContent = best ? 'best streak ' + best : 'mates, forks, pins';
   $('dInfo').textContent =
     d.rows.length > 2
       ? `done today, ${days.n} ${days.n === 1 ? 'day' : 'days'} in a row`
@@ -3851,7 +3960,15 @@ const clockOf = (s) => {
   const [m, inc] = s.split('+').map(Number);
   return s ? { mins: m, inc } : null;
 };
-const opt = { bot: 'kevin', clock: '', kind: 'normal', side: 'r', mates: 'streak', ...saved('opt', {}) };
+const opt = {
+  bot: 'kevin',
+  clock: '',
+  kind: 'normal',
+  side: 'r',
+  mates: 'streak',
+  set: 'm1',
+  ...saved('opt', {}),
+};
 const keep = (k) => (v) => {
   opt[k] = v;
   store.set('opt', JSON.stringify(opt));
@@ -3859,7 +3976,7 @@ const keep = (k) => (v) => {
 let babyProof = () => {};
 function setup(what, go, label) {
   $('setup').classList.toggle('mates', what === 'mates');
-  $('sh').textContent = { bot: 'pick a bot', friend: 'play a friend', mates: 'mate in one' }[what];
+  $('sh').textContent = { bot: 'pick a bot', friend: 'play a friend', mates: 'puzzles' }[what];
   $('go').textContent = label;
   $('go').onclick = () => {
     const on = who.querySelector('[aria-pressed="true"]') || $('go');
@@ -3888,6 +4005,29 @@ function setup(what, go, label) {
       },
     );
     tell(opt.mates);
+    const tops = { m1: saved('tops', {}).m1 || best, ...saved('tops', {}) },
+      why = (v) =>
+        ($('setInfo').textContent =
+          {
+            m1: 'One move, game over.',
+            m2: 'Your move, their move, mate.',
+            fork: 'Hit two things at once.',
+            pin: 'Make something stuck, then take it.',
+            win: 'They messed up. Come out ahead.',
+            mix: 'Could be anything.',
+          }[v] + (tops[v] ? ` Your best is ${tops[v]} in a row.` : ''));
+    seg(
+      'sSet',
+      Object.entries(SETS)
+        .filter(([id]) => ['m1', 'mix'].includes(id) || tactics[id]?.length)
+        .map(([id, t]) => ({ id, name: t.name })),
+      opt.set,
+      (v) => {
+        keep('set')(v);
+        why(v);
+      },
+    );
+    why(opt.set);
     sheet('setup');
     return;
   }
@@ -4026,7 +4166,10 @@ const newGame = () => {
     vs: !calm && ready,
   });
 };
-const newRun = () => (opt.mates === 'streak' ? startRun('streak') : startRun('timed', { secs: +opt.mates }));
+const newRun = () =>
+  opt.mates === 'streak'
+    ? startRun('streak', { set: opt.set })
+    : startRun('timed', { secs: +opt.mates, set: opt.set });
 
 // whoever is on the menu button changes every few seconds
 let guest = (Math.random() * BOTS.length) | 0;
@@ -4067,9 +4210,9 @@ $('again').onclick = () => {
   const next = $('again').textContent === 'next one';
   cut(() => {
     if (!rush) begin({ side: other(me), kind, clock, fen: firstFen(kind), again: true });
-    else if (run.type === 'timed') startRun('timed', { secs: run.secs });
+    else if (run.type === 'timed') startRun('timed', { secs: run.secs, set: run.set });
     else if (run.type === 'daily' || next) nextMate();
-    else startRun('streak');
+    else startRun('streak', { set: run.set });
   });
 };
 $('back').onclick = () => {
@@ -4103,6 +4246,56 @@ function unsure() {
   asking = 0;
   $('giveup').lastElementChild.textContent = 'give up';
 }
+// draws
+let asked = -99;
+const offer = (t) => ($('draw').lastElementChild.textContent = t || 'offer draw');
+function agree() {
+  net.draw = null;
+  finish('draw', 'you both agreed', null);
+}
+$('draw').onclick = async () => {
+  if (over || rush) return;
+  const k = net?.on && net;
+  if (k) {
+    if (!k.conn?.open || k.draw === 'mine') return;
+    if (k.draw === 'theirs') {
+      k.conn.send({ t: 'drawok' });
+      agree();
+      return;
+    }
+    k.draw = k.asked = 'mine';
+    k.conn.send({ t: 'draw' });
+    offer('offered');
+    return;
+  }
+  if (busy || game.turn() !== me) return;
+  const n = game.history().length,
+    my = gen;
+  asked = n;
+  busy = true;
+  offer('hmm');
+  hud();
+  await wait(900);
+  if (my !== gen) return;
+  offer();
+  if (foe.glitch) {
+    lasers('draw');
+    return;
+  }
+  const yes =
+    !foe.fish &&
+    n > 7 &&
+    (foe.bait ? theirs < -250 : theirs < -50 || (theirs < (foe.id === 'kevin' ? 250 : 50) && n > 50));
+  if (yes) {
+    finish('draw', foe.name + ' took it', null);
+    return;
+  }
+  busy = false;
+  hud();
+  offer('no');
+  later(offer, 1800);
+  talk('nodraw');
+};
 $('giveup').onclick = () => {
   if (over) return;
   if (!asking) {
@@ -4121,7 +4314,7 @@ $('giveup').onclick = () => {
     sel = null;
     marks();
     hud();
-    endCard(answerOf() + ' was mate', '', runNote(), 'try again');
+    endCard(answerWas(), '', runNote(), 'try again');
     showEnd();
     return;
   }
@@ -4438,6 +4631,7 @@ function record(winner) {
     n: h.length,
     pgn: game.pgn(),
     rate: rated ? rating : 0,
+    op: openingNow().split(':')[0],
   };
   log.push(row);
   keepLog();
@@ -4538,6 +4732,8 @@ function analysed() {
     cutNow();
   };
   s.append(hot);
+  const op = ['pawns', 'mixed'].includes(t.kind) ? '' : openingOf(t.h.map((x) => x.san));
+  if (op) s.append(note(`<span>opening</span><b>${safe(op)}</b>`, 'op'));
   const col = (c) =>
     `<div class="${c === t.me ? 'me' : ''}"><em>${safe(t.names[c])}</em><b>${t.est[c] || '–'}</b><em>${Math.round(t.acc[c])}% accuracy</em></div>`;
   s.append(note(col('w') + col('b'), 'vs'));
@@ -4774,9 +4970,20 @@ function numbers() {
       return `<div class="bar" style="--c:${b.colour}"><i class="fc">${face(b.id, won * 2 > g.length ? 'mad' : 'happy')}</i><span>${b.name}</span><u style="--w:${(100 * won) / g.length}%"></u><em>${won} of ${g.length}</em></div>`;
     }).join('');
     if (bars) box.append(note('<h3>wins against</h3>' + bars));
+    const ops = {};
+    for (const x of log) if (x.op) (ops[x.op] ||= []).push(x.r);
+    const fav = Object.entries(ops)
+      .sort((a, b) => b[1].length - a[1].length)
+      .slice(0, 4)
+      .map(
+        ([n, r]) =>
+          `<div><span>${safe(n)}</span><em>won ${r.filter((x) => x === 1).length} of ${r.length}</em></div>`,
+      )
+      .join('');
+    if (fav) box.append(note('<h3>your openings</h3>' + fav, 'ops'));
   }
   box.append(
-    note(tile(best, 'best mate streak') + tile(saved('days', { n: 0 }).n, 'daily mates in a row'), 'tot'),
+    note(tile(best, 'best puzzle streak') + tile(saved('days', { n: 0 }).n, 'daily mates in a row'), 'tot'),
   );
   sheet('nums');
   const c = $('rw');
@@ -5161,16 +5368,26 @@ const tab = (() => {
     return Math.random().toString(36).slice(2);
   }
 })();
+const script = (src) =>
+  new Promise((y, x) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = y;
+    s.onerror = () => {
+      s.remove();
+      x(new Error(src));
+    };
+    document.head.append(s);
+  });
+let libbing = null;
 const lib = () =>
   window.Peer
     ? Promise.resolve()
-    : new Promise((y, x) => {
-        const s = document.createElement('script');
-        s.src = 'peerjs.min.js';
-        s.onload = y;
-        s.onerror = x;
-        document.head.append(s);
-      });
+    : (libbing ||= script('peerjs.min.js')
+        .catch(() => script('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'))
+        .finally(() => (libbing = null)));
+// have it ready before anyone asks for a link
+addEventListener('load', () => setTimeout(() => lib().catch(() => {}), 2500));
 function pane(t, b, f) {
   unshut($('net'));
   $('net').hidden = false;
@@ -5337,7 +5554,18 @@ function wire(c) {
     else if (m.t === 'm' && k.on) {
       k.q.push(m);
       pump();
-    } else if (m.t === 'resign' && k.on && !over) finish('they gave up', '', me);
+    } else if (m.t === 'draw' && k.on && !over) {
+      if (k.draw === 'mine') {
+        agree();
+        return;
+      }
+      k.draw = 'theirs';
+      offer('accept draw');
+      $('draw').classList.add('hot');
+      sfx('check', 0.6);
+      hud();
+    } else if (m.t === 'drawok' && k.on && k.asked && !over) agree();
+    else if (m.t === 'resign' && k.on && !over) finish('they gave up', '', me);
     else if (m.t === 'flag' && k.on && !over) finish('they ran out of time', '', me);
     else if (m.t === 'again') {
       k.theirs = true;
@@ -5383,6 +5611,7 @@ async function start(color, o) {
   if (net !== k) return;
   k.on = true;
   k.mine = k.theirs = false;
+  k.draw = k.asked = null;
   k.q = [];
   cut(() => begin({ ...o, side: color }), { now: true });
 }
@@ -5552,6 +5781,13 @@ function stopRec() {
     if (m.state !== 'inactive') m.stop();
   }, 350);
 }
+const HORSE = new Path2D(
+    'M43 0L55 15L64 27L70 42L72 58V98H18L21 84L39 66L43 53L31 58L24 66L21 74L8 71L2 61L3 53L17 31L21 20L38 12z',
+  ),
+  MANE = new Path2D(
+    'M60 13H84L79 25H68zM71 29H104L99 41H76zM78 45H92L87 57H79zM79 61H111L106 73H79zM79 77H98L93 98H79z',
+  ),
+  GLARE = new Path2D('M12 46L24 31L53 25L38 38z');
 function drawRec() {
   rx.drawImage(cv, 0, 0, 720, 1280);
   rx.textAlign = 'center';
@@ -5596,10 +5832,21 @@ function drawRec() {
   }
   rx.font = '50px Anton,Impact,sans-serif';
   rx.lineWidth = 9;
-  const wm = 'phonkmate';
-  rx.strokeText(wm.toUpperCase(), 360, 1120);
+  const wm = 'PHONKMATE',
+    half = rx.measureText(wm).width / 2;
+  rx.strokeText(wm, 396, 1120);
   rx.fillStyle = '#f6efe9';
-  rx.fillText(wm.toUpperCase(), 360, 1120);
+  rx.fillText(wm, 396, 1120);
+  rx.save();
+  rx.translate(396 - half - 76, 1066);
+  rx.scale(0.56, 0.56);
+  rx.lineWidth = 16;
+  for (const p of [HORSE, MANE]) rx.stroke(p);
+  rx.fill(HORSE);
+  rx.fillStyle = '#ff2433';
+  rx.fill(MANE);
+  rx.fill(GLARE);
+  rx.restore();
 }
 $('vx').onclick = () => {
   shut($('clipS'));
@@ -5684,27 +5931,41 @@ const load2 = () =>
     .then((r) => r.json())
     .catch(() => []);
   $('daily').disabled = !mates.length;
+  const bits = fetch('tactics.json?v=1')
+    .then((r) => r.json())
+    .then((T) => {
+      for (const [k, L] of Object.entries(T))
+        tactics[k] = L.map(([fen, line]) => ({ fen, k, line: line.split(' ') }));
+    })
+    .catch(() => {});
+  fetch('openings.json?v=1')
+    .then((r) => r.json())
+    .then((o) => (BOOK = o))
+    .catch(() => {});
   await load2().catch((e) => console.error(e));
+  await bits;
   $('rush').disabled = !mates.length;
   if (mates.length) front();
   else $('rInfo').textContent = $('dInfo').textContent = 'boards didn’t load';
   backdrop();
   const inv = location.hash.match(/^#([a-z2-9]{7})$/),
-    dare = location.hash.match(/^#c-([a-z0-9]{1,8})-(\d{1,3})(?:-(60|180))?$/);
+    dare = location.hash.match(/^#c-([a-z0-9]{1,8})-(\d{1,3})(?:-(60|180))?(?:-(m2|fork|pin|win|mix))?$/);
   if (inv && window.RTCPeerConnection) pane('your friend is waiting.', 'join', () => join(inv[1]));
   if (!dare || !mates.length) return;
-  const [, seed, n, secs] = dare;
+  const [, seed, n, secs, set = 'm1'] = dare;
   $('nh').textContent = 'beat this';
   pane(
     (secs
-      ? `someone got ${n} mate${n === '1' ? '' : 's'} in ${secs / 60} min.`
-      : `someone got ${n} in a row.`) + ' same boards, same order.',
+      ? `someone got ${plural(+n, set)} in ${secs / 60} min.`
+      : set === 'm1'
+        ? `someone got ${n} in a row.`
+        : `someone got ${plural(+n, set)} in a row.`) + ' same boards, same order.',
     'go',
     () => {
       cut(
         () => {
           $('nh').textContent = 'play a friend';
-          startRun(secs ? 'timed' : 'streak', { seed, beat: +n, secs: +secs || 0 });
+          startRun(secs ? 'timed' : 'streak', { seed, set, beat: +n, secs: +secs || 0 });
         },
         { from: $('nb'), k: 'wq' },
       );

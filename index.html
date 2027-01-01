@@ -6,11 +6,16 @@
     <meta name="description" content="Chess with phonk edits. Daily mate, bots that talk back, play a friend, turn your own games into edits." />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#0b090a" />
-    <link rel="icon" href="wn.svg" />
+    <link rel="icon" href="logo.svg" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <meta property="og:title" content="Phonkmate" />
+    <meta property="og:description" content="Chess, but every checkmate gets a phonk edit." />
+    <meta property="og:image" content="https://libbertigibbeting.github.io/Phonkmate/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
-    <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="stylesheet" href="style.css?v=11" />
   </head>
   <body>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
@@ -18,11 +23,8 @@
     <div id="home">
       <header>
         <h1 class="logo">
-          phonkmate
-          <svg class="cr" viewBox="0 0 46 36"><path d="M7 33 2 9l12 13L22 3l10 19L44 7l-4 25q-16-4-33 1" /></svg>
-          <svg class="ln" viewBox="0 0 300 16" preserveAspectRatio="none">
-            <path d="M3 9C60 2 130 5 188 4s84 2 109-2M36 14c70-5 150-3 214-5" />
-          </svg>
+          <svg viewBox="0 -2 112 102" aria-hidden="true"><path d="M43 0L55 15L64 27L70 42L72 58V98H18L21 84L39 66L43 53L31 58L24 66L21 74L8 71L2 61L3 53L17 31L21 20L38 12z" /><g><path d="M60 13H84L79 25H68z" /><path d="M71 29H104L99 41H76z" /><path d="M78 45H92L87 57H79z" /><path d="M79 61H111L106 73H79z" /><path d="M79 77H98L93 98H79z" /></g><path class="eye" d="M12 46L24 31L53 25L38 38z" /></svg>
+          <span>phonkmate</span>
         </h1>
         <button id="gear" class="ico" aria-label="Settings">
           <svg viewBox="0 0 24 24"><path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h11M20 18h1" /><circle cx="15" cy="6" r="2.500" /><circle cx="9" cy="12" r="2.500" /><circle cx="17" cy="18" r="2.500" /></svg>
@@ -33,7 +35,7 @@
         <span><b>daily mate</b><em id="dInfo">3 boards, same for everyone</em></span>
       </button>
       <div class="tiles">
-        <button id="rush" disabled><img src="wq.svg" alt="" /><b>mate streak</b><em id="rInfo">loading</em></button>
+        <button id="rush" disabled><img src="wq.svg" alt="" /><b>puzzles</b><em id="rInfo">loading</em></button>
         <button id="bots"><i class="fc" aria-hidden="true"></i><b>play a bot</b><em>they talk back</em></button>
         <button id="friend"><img src="wk.svg" alt="" /><b>play a friend</b><em>send them a link</em></button>
         <button id="cut"><img src="wb.svg" alt="" /><b>your games</b><em>review it, make edits</em></button>
@@ -65,6 +67,7 @@
         <div id="list" hidden></div>
         <div class="keys" id="keys">
           <button id="undo"><svg viewBox="0 0 24 18"><path d="M12 1v16L1 9zM23 1v16L12 9z" /></svg><span>take back</span></button>
+          <button id="draw"><svg viewBox="0 0 24 18"><path d="M2 3h20v4.500H2zM2 10.500h20V15H2z" /></svg><span>offer draw</span></button>
           <button id="giveup"><svg viewBox="0 0 24 18"><path d="M5 1h2v16H5zM8 1h12l-4 4.500L20 10H8z" /></svg><span>give up</span></button>
           <button id="snd"><svg viewBox="0 0 24 18"><path d="M1 6h5l7-5v16l-7-5H1zM16 4h2.500v10H16zM21 1h2.500v16H21z" /></svg><span>sound</span></button>
         </div>
@@ -105,6 +108,9 @@
         <div id="who"></div>
         <h3>clock</h3>
         <div class="seg" id="sTime"></div>
+        <h3 class="pz">what to find</h3>
+        <div class="seg" id="sSet"></div>
+        <p class="fine" id="setInfo"></p>
         <h3>type</h3>
         <div class="seg" id="sType"></div>
         <p class="fine" id="tyInfo"></p>
@@ -179,6 +185,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=10"></script>
+    <script type="module" src="game.js?v=11"></script>
   </body>
 </html>
