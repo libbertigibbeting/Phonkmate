@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=9';
-import { face } from './faces.js?v=9';
-import { PIECES, DREAD } from './pieces.js?v=9';
+import { BOTS } from './bots.js?v=10';
+import { face } from './faces.js?v=10';
+import { PIECES, NANNY } from './pieces.js?v=10';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -136,7 +136,7 @@ function sfx(n, vol = 1, rate = 1) {
 }
 function track(n, L) {
   stopMusic(0.05);
-  if (!ac || !buf[n]) return;
+  if (broken() || !ac || !buf[n]) return;
   const [d] = CUE[n],
     s = ac.createBufferSource(),
     f = ac.createBiquadFilter(),
@@ -161,7 +161,7 @@ function track(n, L) {
   music = { ss: [s], f, g };
 }
 function stab() {
-  if (!ac) return;
+  if (!ac || broken()) return;
   if (music && vibe > ac.currentTime + 1.5) {
     const { f, g } = music,
       t = ac.currentTime;
@@ -1814,8 +1814,7 @@ function person(c) {
   if (rush) return { name: c === me ? 'you' : side(c), sub: c === me ? side(c) : '', pic: c + 'k' };
   if (c === me) return { name: 'you', sub: side(c), pic: c + 'k' };
   if (net?.on) return { name: 'friend', sub: side(c), pic: c + 'k' };
-  if (bare) return { name: 'not kevin', sub: '', pic: 'fc', colour: '#0b090a' };
-  return { name: foe.fish ? 'kevin' : foe.name, sub: foe.shown || foe.rating, pic: 'fc', colour: foe.colour };
+  return { name: foe.name, sub: foe.shown || foe.rating, pic: 'fc', colour: foe.colour };
 }
 const faces = () => {
   for (const [p, c] of [
@@ -1890,13 +1889,9 @@ function status() {
     : mine
       ? game.inCheck()
         ? 'check'
-        : bare
-          ? 'it’s waiting'
-          : 'your move'
+        : 'your move'
       : !net?.on
-        ? bare
-          ? 'don’t look up'
-          : foe.name.replace('?', '') + ' is thinking'
+        ? foe.name + ' is thinking'
         : net.conn?.open
           ? 'their move'
           : 'they dropped, waiting';
@@ -1968,7 +1963,7 @@ function chirp(s, k, { odds = 1, now, line: said_ } = {}) {
   if (!now && performance.now() - chirped < 2400) return '';
   chirped = performance.now();
   bd.querySelectorAll('.say').forEach((e) => e.remove());
-  const pool = bare && Math.random() < 0.8 ? DREAD[q.color === me ? 'mine' : 'his'] : L,
+  const pool = foe.fish && !net?.on && Math.random() < 0.6 ? NANNY[q.color === me ? 'mine' : 'his'] : L,
     fresh = pool.filter((x) => !spoken.includes(x)),
     l = said_ || rnd(fresh.length ? fresh : pool),
     [x, y] = xy(s),
@@ -2112,35 +2107,29 @@ let said = 0,
   lost = 'pawn',
   told = new Set(),
   spoken = [];
-function mood(m = 'calm') {
-  if (foe.fish) m = !bare ? (m === 'happy' ? m : 'calm') : m === 'happy' || m === 'shock' ? 'shock' : 'mad';
+function mood(m = doom ? 'shock' : 'calm') {
   const i = $('pT').querySelector('i'),
     k = foe.id + m;
   if (i.dataset.k === k) return;
   i.dataset.k = k;
   i.innerHTML = face(foe.id, m);
 }
-const linesFor = (k) => (bare && foe.dark ? foe.dark[k] : foe[k]);
 function pickLine(k) {
-  const all = linesFor(k),
-    fresh = all.filter((x) => !spoken.includes(x)),
-    l = rnd(fresh.length ? fresh : all);
+  const fresh = foe[k].filter((x) => !spoken.includes(x)),
+    l = rnd(fresh.length ? fresh : foe[k]);
   spoken.push(l);
   if (spoken.length > 60) spoken.shift();
-  return l
-    .replaceAll('{p}', lost)
-    .replaceAll('{time}', new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  return l.replaceAll('{p}', lost);
 }
 function talk(k, { odds = 1, p, t: type } = {}) {
-  if (rush || rv || net?.on || demo || menu || !linesFor(k) || (Math.random() > odds && !foe.bait)) return '';
+  if (rush || rv || net?.on || demo || menu || !foe[k] || (Math.random() > odds && !foe.bait)) return '';
   if (performance.now() - said < (foe.bait ? 1700 : 2600) && !ALWAYS.includes(k)) return '';
   said = performance.now();
   if (p) lost = NAME[p];
   const t = $('talk'),
     l = pickLine(k)
       .replaceAll('{t}', NAME[type] || 'piece')
-      .replaceAll('{n}', doom)
-      .replace(/\b1 moves/, (x) => x.replace('moves', 'move')),
+      .replaceAll('{n}', doom),
     hit = Object.keys(MOOD).find((m) => MOOD[m].includes(k)) || 'calm';
   clearTimeout(hush);
   clearInterval(typing);
@@ -2148,7 +2137,7 @@ function talk(k, { odds = 1, p, t: type } = {}) {
   void t.offsetWidth;
   t.setAttribute('aria-label', l);
   t.style.setProperty('--c', foe.colour);
-  t.className = foe.id + (bare ? ' bare' : '');
+  t.className = foe.id;
   mood(hit);
   if (!calm)
     $('pT')
@@ -2166,22 +2155,17 @@ function talk(k, { odds = 1, p, t: type } = {}) {
   const step = () => {
     t.textContent = l.slice(0, n);
     if (n % 2 && l[n - 1] !== ' ')
-      sfx(
-        'move' + (1 + (n % 3)),
-        bare ? 0.1 : 0.16,
-        (bare ? 0.42 : foe.pitch) * (0.94 + Math.random() * 0.14),
-      );
+      sfx('move' + (1 + (n % 3)), 0.16, foe.pitch * (0.94 + Math.random() * 0.14));
     if (n++ >= l.length) clearInterval(typing);
   };
   step();
-  if (!calm) typing = setInterval(step, bare ? 62 : 26);
-  if (bare && Math.random() < 0.35) whisper();
+  if (!calm) typing = setInterval(step, 26);
   hush = setTimeout(
     () => {
       t.textContent = '';
       if (!over) mood();
     },
-    2600 + l.length * (bare ? 110 : 62),
+    2600 + l.length * 62,
   );
   // your side doesn't just take it
   if (
@@ -2234,6 +2218,10 @@ setInterval(() => {
   if (left[c] > 0) return;
   if (!net?.on || c === me) {
     if (net?.on) net.conn.send({ t: 'flag' });
+    if (c !== me && broken()) {
+      lasers('time');
+      return;
+    }
     finish(c === me ? 'out of time' : foe.name + ' ran out of time', '', other(c));
   } else if (left[c] < -4000) finish('they ran out of time', '', me);
 }, 100);
@@ -2412,8 +2400,16 @@ async function play(m) {
     marks();
   };
   const lv = won ? 4 : fork || sac ? 3 : { p: 0, n: 1, b: 1, r: 2, q: 3 }[mv.captured],
-    big = ready && (won || fork || sac || (mv.captured && !rush && lv > 0));
+    dud = broken(),
+    big = ready && !dud && (won || fork || sac || (mv.captured && !rush && lv > 0));
   hud();
+  if (won && dud) {
+    settle();
+    sfx('impact', 0.5);
+    await wait(900);
+    if (my === gen) lasers(mine ? 'mate' : 'bored');
+    return;
+  }
   if (won) {
     lastMate = (n, drag) => edit({ drag, fen, mv, vs, mine, mate: true, words: WINS[won], n });
     prep(mv, won);
@@ -2471,6 +2467,13 @@ async function play(m) {
   }
   if (demo) return;
   const p = mv.captured;
+  const why = dud && upset(mv, fork);
+  if (why) {
+    marks();
+    await wait(450);
+    if (my === gen) lasers(why);
+    return;
+  }
   if (fork) talk(mine ? 'forked' : 'fork');
   else if (p === 'q') talk(mine ? 'bigloss' : 'bigtake', { p });
   else if (sac) talk(mine ? 'sac' : 'gift');
@@ -2527,6 +2530,11 @@ async function answer() {
       return;
     }
   }
+  if (broken() && (theirs < -220 || game.history().length / 2 > fuse)) {
+    await wait(900);
+    if (my === gen && !over) lasers(theirs < -220 ? 'losing' : 'bored');
+    return;
+  }
   const level = foe.bait ? baitLevel() : foe.level,
     job = {
       fen: game.fen(),
@@ -2539,10 +2547,9 @@ async function answer() {
   await wait(Math.max(0, (450 + Math.random() * 600) * hurry - performance.now() + at));
   if (my === gen && !over) play({ from: m.from, to: m.to, promotion: m.promotion });
 }
-// the one that isn't kevin is Stockfish. it loads the first time someone picks it
+// the baby is Stockfish. it loads the first time someone picks him
 let fish = null,
-  doom = 0,
-  bare = false;
+  doom = 0;
 function wakeFish() {
   return (fish ??= new Promise((ok) => {
     let heard = null,
@@ -2607,7 +2614,7 @@ function cruelest({ move, lines }) {
 }
 async function deepThink(hurry) {
   const my = gen,
-    slow = setTimeout(() => my === gen && ($('msg').textContent = 'it’s waking up'), 1200),
+    slow = setTimeout(() => my === gen && ($('msg').textContent = 'baby is waking up'), 1200),
     ask = await Promise.race([wakeFish(), wait(25000)]);
   clearTimeout(slow);
   if (!ask || my !== gen) return null;
@@ -2618,175 +2625,175 @@ async function deepThink(hurry) {
     r = await Promise.race([ask(h.map((m) => m.lan).join(' '), first, ms), wait(ms + 9000)]);
   if (!r?.move || r.move === '(none)' || my !== gen) return null;
   const a = cruelest(r);
-  if (!bare && !net?.on && h.length && (a.mate > 0 || h.filter((m) => m.color === me).length > 3)) {
-    await unmask();
-    if (my !== gen) return null;
-  }
   if (a.mate > 0) {
     // counted after this move lands
     const news = !doom || a.mate - 1 < doom - 2;
     doom = a.mate - 1;
     if (doom && news) talk('matein');
+    else mood();
   }
   return { from: a.move.slice(0, 2), to: a.move.slice(2, 4), promotion: a.move[4] };
 }
 
-// it stops being kevin
-async function unmask() {
-  const my = gen,
-    box = $('scare'),
-    f = box.firstElementChild,
-    p = box.lastElementChild,
-    put = (m) => (f.innerHTML = face(foe.id, m));
-  hold = true;
-  stopMusic(1.6);
+// he can't lose, because the moment something goes wrong there are no pieces left to lose with
+let fuse = 10;
+function upset(mv, fork) {
+  const n = game.history().length;
+  if (drawn()) return 'draw';
+  if (mv.color !== me || n < 3) return '';
+  if (mv.captured && mv.captured !== 'p') return 'took';
+  if (fork) return 'fork';
+  if (game.inCheck()) return 'check';
+  return mv.captured && Math.random() < 0.3 ? 'pawn' : '';
+}
+async function lasers(why) {
+  const my = ++gen,
+    alive = () => my === gen,
+    G = $('gaze'),
+    size = Math.min(innerWidth * 0.62, innerHeight * 0.36, 290),
+    R = bd.getBoundingClientRect(),
+    top = Math.max(6, R.top - size * 0.72),
+    king = menOf(other(me)).find((p) => p.type === 'k').square;
+  busy = hold = over = true;
+  sel = pre = null;
+  marks();
   clearInterval(typing);
-  $('talk').textContent = '';
+  clearTimeout(hush);
+  $('talk').textContent = $('sub').textContent = $('msg').textContent = '';
   bd.querySelectorAll('.say').forEach((e) => e.remove());
-  const stop = () => {
-    box.hidden = true;
-    f.getAnimations().forEach((a) => a.cancel());
-  };
-  const step = async (ms) => {
-    await wait(ms);
-    if (my === gen) return true;
-    stop();
-    return false;
-  };
-  f.innerHTML = p.textContent = '';
-  box.hidden = false;
-  if (!(await step(1500))) return;
-  const words = rnd(['kevin went home.', 'kevin is not here.', 'you can stop calling me kevin.']);
-  for (let i = 1; i <= words.length; i++) {
-    p.textContent = words.slice(0, i);
-    sfx('move2', 0.12, 0.4);
-    if (!(await step(70))) return;
-  }
-  if (!(await step(1100))) return;
-  p.textContent = '';
-  if (!calm) {
-    put('mad');
-    whisper(0.5);
-    f.animate(
-      [
-        { scale: 0.22, opacity: 0 },
-        { scale: 0.34, opacity: 0.55 },
-      ],
-      { duration: 1900, fill: 'forwards', easing: 'ease-in' },
+  stopMusic(0.2);
+  body.add('hush');
+  await wait(900);
+  if (!alive()) return;
+  const line = rnd(foe.why[why]);
+  $('msg').textContent = line;
+  await wait(700);
+  if (!alive()) return;
+  G.innerHTML = face(foe.id, 'mad');
+  G.style.cssText = `width:${size}px;height:${size}px;left:${R.left + R.width / 2 - size / 2}px;top:${top}px`;
+  G.hidden = false;
+  await wait(calm ? 300 : 1900);
+  if (!alive()) return;
+  // sweep back and forth down the board
+  const spot = (s) => {
+      const [x, y] = xy(s);
+      return { x: R.left + ((x + 0.5) * R.width) / 8, y: R.top + ((y + 0.5) * R.height) / 8, row: y, col: x };
+    },
+    path = Object.keys(pcs)
+      .filter((s) => s !== king)
+      .map((s) => ({ s, ...spot(s) }))
+      .sort((a, b) => a.row - b.row || (a.row % 2 ? b.col - a.col : a.col - b.col)),
+    ms = 900 + path.length * 85,
+    from = [0.4, 0.6].map((k) => ({ x: R.left + R.width / 2 - size / 2 + size * k, y: top + size * 0.414 }));
+  let hit = 0;
+  sfx('impact', 0.7, 0.55);
+  if (path.length)
+    await onWipe(
+      ms,
+      (u, w, h, d) => {
+        if (!alive()) return;
+        const at = u * path.length,
+          i = Math.min(path.length - 1, at | 0),
+          a = path[Math.max(0, i - 1)],
+          b = path[i],
+          k = ease(clamp((at - i) * 1.5)),
+          tx = mix(a.x, b.x, k) * d,
+          ty = mix(a.y, b.y, k) * d;
+        while (hit <= i && at - hit > 0.55) burn(path[hit++].s);
+        wx.clearRect(0, 0, w, h);
+        wx.save();
+        wx.globalCompositeOperation = 'lighter';
+        wx.lineCap = 'round';
+        for (const e of from)
+          for (const [wd, col] of [
+            [34, '#ff001a22'],
+            [17, '#ff0a2266'],
+            [8, '#ff2a3c'],
+            [3, '#ffffff'],
+          ]) {
+            wx.strokeStyle = col;
+            wx.lineWidth = wd * d * (0.9 + 0.1 * Math.sin(u * ms * 0.05 + wd));
+            wx.beginPath();
+            wx.moveTo(e.x * d, e.y * d);
+            wx.lineTo(tx, ty);
+            wx.stroke();
+          }
+        const q = wx.createRadialGradient(tx, ty, 0, tx, ty, 62 * d);
+        q.addColorStop(0, '#fff');
+        q.addColorStop(0.18, '#ff5a64cc');
+        q.addColorStop(1, '#ff001a00');
+        wx.fillStyle = q;
+        wx.fillRect(tx - 62 * d, ty - 62 * d, 124 * d, 124 * d);
+        wx.restore();
+      },
+      32,
     );
-    if (!(await step(1750))) return;
-    put('shock');
-    sfx('impact', 1, 0.5);
-    sfx('impact', 0.8, 0.75);
-    whisper(1, 1);
-    f.animate(
-      [
-        { scale: 0.4, opacity: 1, translate: '0 0' },
-        { scale: 1.9, opacity: 1, translate: '-2% 3%', offset: 0.28 },
-        { scale: 2.05, opacity: 1, translate: '2% -1%', offset: 0.5 },
-        { scale: 2.3, opacity: 1, translate: '-1% 2%' },
-      ],
-      { duration: 620, fill: 'forwards', easing: 'cubic-bezier(.1,.9,.3,1)' },
-    );
-    if (!(await step(600))) return;
-    f.innerHTML = '';
-    if (!(await step(650))) return;
-  }
-  stop();
-  bare = true;
-  body.add('haunt');
-  drone();
-  mood();
-  hud();
-  hold = false;
-  talk('yap');
-  await wait(1500);
+  if (!alive()) return;
+  while (hit < path.length) burn(path[hit++].s);
+  wipe.hidden = true;
+  // nothing. just him and an empty board
+  $('msg').textContent = '';
+  await wait(1100);
+  if (!alive()) return;
+  G.innerHTML = face(foe.id, 'calm');
+  await wait(1900);
+  if (!alive()) return;
+  G.classList.add('bye');
+  await wait(450);
+  if (!alive()) return;
+  G.hidden = true;
+  G.classList.remove('bye');
+  gone(line);
 }
-// whatever it says under its breath: his own voice clips, backwards and slow
-let back_ = {},
-  hum = null;
-function whisper(vol = 0.3, rate = 0.55) {
-  const k = rnd(['vr', 'vq', 'vt']),
-    b = buf[k];
-  if (!ac || !b) return;
-  if (!back_[k]) {
-    const n = (back_[k] = ac.createBuffer(1, b.length, b.sampleRate));
-    n.copyToChannel(new Float32Array(b.getChannelData(0)).reverse(), 0);
-  }
-  const s = ac.createBufferSource(),
-    f = ac.createBiquadFilter(),
-    v = ac.createGain(),
-    d = ac.createDelay(1),
-    e = ac.createGain();
-  s.buffer = back_[k];
-  s.playbackRate.value = rate * (0.9 + Math.random() * 0.2);
-  f.type = 'bandpass';
-  f.frequency.value = 900;
-  f.Q.value = 0.5;
-  v.gain.value = vol;
-  d.delayTime.value = 0.31;
-  e.gain.value = 0.5;
-  s.connect(f).connect(v).connect(out);
-  v.connect(d).connect(e).connect(d);
-  e.connect(out);
-  s.start(0, Math.random() * Math.max(0, b.duration - 1.6), 1.5);
+function burn(s) {
+  const e = pcs[s];
+  if (!e) return;
+  delete pcs[s];
+  const m = el('scorch', s);
+  m.style.rotate = (hash(s) % 40) - 20 + 'deg';
+  bd.prepend(m);
+  sfx('take', 0.22, 0.5 + Math.random() * 0.25);
+  e.animate(
+    [
+      { filter: 'brightness(1)', opacity: 1, scale: 1 },
+      { filter: 'brightness(0) drop-shadow(0 0 6px #ff2a33)', opacity: 1, scale: 1.08, offset: 0.25 },
+      { filter: 'brightness(0) blur(1px)', opacity: 0, scale: '1.3 .1', translate: '0 30%' },
+    ],
+    { duration: 420, fill: 'forwards' },
+  )
+    .finished.catch(() => {})
+    .then(() => e.remove());
 }
-// one of the songs, dragged down until it's just a room
-function drone() {
-  if (!ac || !buf[LOBBY] || hum) return;
-  const s = ac.createBufferSource(),
-    f = ac.createBiquadFilter(),
-    v = ac.createGain(),
-    lfo = ac.createOscillator(),
-    dep = ac.createGain(),
-    [d, bpm] = CUE[LOBBY];
-  s.buffer = buf[LOBBY];
-  s.loop = true;
-  s.loopStart = d;
-  s.loopEnd = d + (16 * 60) / bpm;
-  s.playbackRate.value = 0.27;
-  f.type = 'lowpass';
-  f.frequency.value = 260;
-  f.Q.value = 4;
-  lfo.frequency.value = 0.09;
-  dep.gain.value = 110;
-  lfo.connect(dep).connect(f.frequency);
-  v.gain.setValueAtTime(0, ac.currentTime);
-  v.gain.linearRampToValueAtTime(0.7, ac.currentTime + 3);
-  s.connect(f).connect(v).connect(out);
-  s.start(0, d);
-  lfo.start();
-  hum = { s, lfo, v, beat: setInterval(heart, 250), at: 0 };
+function gone(line) {
+  const note = record(other(me));
+  endCard('you lost', line, note, 'again', { review: !!lastTape });
+  faces();
+  $('msg').textContent = 'you lost';
+  lastWords('win');
+  showEnd();
 }
-// quicker the closer you are to being mated
-function heart() {
-  if (!hum || document.hidden) return;
-  hum.v.gain.setTargetAtTime(E ? 0 : 0.7, ac.currentTime, 0.3);
-  if (E || over || performance.now() < hum.at) return;
-  hum.at = performance.now() + (doom ? clamp(450 + doom * 90, 500, 1100) : 1500);
-  sfx('impact', 0.3, 0.42);
-  setTimeout(() => hum && !E && sfx('impact', 0.18, 0.38), 190);
-}
-function quiet() {
-  body.remove('haunt');
-  bare = false;
-  $('scare').hidden = true;
-  if (!hum) return;
-  clearInterval(hum.beat);
-  hum.v.gain.cancelScheduledValues(ac.currentTime);
-  hum.v.gain.setTargetAtTime(0, ac.currentTime, 0.15);
-  hum.s.stop(ac.currentTime + 1);
-  hum.lfo.stop(ac.currentTime + 1);
-  hum = null;
-}
-// the pupils follow your finger
-addEventListener('pointermove', watched);
-addEventListener('pointerdown', watched);
-function watched(e) {
-  const r = document.documentElement.style;
-  r.setProperty('--lx', ((e.clientX / innerWidth) * 2 - 1).toFixed(2));
-  r.setProperty('--ly', ((e.clientY / innerHeight) * 2 - 1).toFixed(2));
-}
+addEventListener('load', () => {
+  for (const m of ['happy', 'mad', 'shock']) new Image().src = `./pl-${m}.webp`;
+});
+// things flicker while you play him
+setInterval(() => {
+  if (!broken() || over || calm || E || document.hidden || Math.random() < 0.45) return;
+  const all = Object.values(pcs),
+    p = rnd(all);
+  if (!p || p.classList.contains('drag')) return;
+  const was = p.className,
+    kind_ = was.match(/ [wb][pnbrqk]/)[0];
+  p.className = was.replace(kind_, ' ' + rnd(['w', 'b']) + rnd([...'pnbrq']));
+  p.animate([{ translate: '0 0' }, { translate: '14% 0' }, { translate: '-9% 3%' }, { translate: '0 0' }], {
+    duration: 130,
+    easing: 'steps(3)',
+  });
+  setTimeout(() => {
+    if (p.className.includes(' up') || p.isConnected)
+      p.className = p.className.replace(/ [wb][pnbrqk]/, kind_);
+  }, 130);
+  if (Math.random() < 0.4) [0, 45, 90].forEach((t) => setTimeout(() => sfx('move1', 0.12, 1.9), t));
+}, 1700);
 // plays like a clown until he's losing, then suddenly he's good. some games he just lets you have it
 let locked = false,
   gift = false;
@@ -2831,8 +2838,7 @@ function lastWords(k) {
   $('bye').hidden = !l;
   if (!l) return;
   $('bye').style.setProperty('--c', foe.colour);
-  $('bye').innerHTML =
-    `<i>${face(foe.id, bare ? (k === 'win' ? 'shock' : 'mad') : k === 'win' ? 'happy' : k === 'loss' ? 'mad' : 'calm')}</i>`;
+  $('bye').innerHTML = `<i>${face(foe.id, k === 'win' ? 'happy' : k === 'loss' ? 'mad' : 'calm')}</i>`;
   $('bye').append(Object.assign(document.createElement('q'), { textContent: l }));
 }
 function endCard(title, text, note, again, extra = {}) {
@@ -2846,6 +2852,7 @@ function endCard(title, text, note, again, extra = {}) {
   $('rev').hidden = !extra.review;
   $('bye').hidden = true;
 }
+const broken = () => !!foe.glitch && !net?.on && !rush && !rv && !demo && !menu;
 const moveCount = () => Math.ceil(game.history().length / 2);
 function prep(mv, won) {
   const win = mv.color === me;
@@ -2855,7 +2862,7 @@ function prep(mv, won) {
     return;
   }
   const title = {
-    mate: win ? 'checkmate' : foe.fish && !net?.on ? 'it got you' : 'mated',
+    mate: win ? 'checkmate' : foe.fish && !net?.on ? 'mated by a baby' : 'mated',
     hill: win ? 'king of the hill' : 'they took the hill',
     three: win ? 'three checks' : 'checked three times',
   }[won];
@@ -3207,13 +3214,13 @@ function runEdit(dt) {
     cu = ct / (e.len * e.beat),
     kick = Math.exp(-ph * 6),
     w = e.words;
-  // "mate" again every four beats
+  // "mate" again every eight beats
   if (e.say === 'm') {
-    const next = Math.floor(b / 4) * 4 + 4,
+    const next = Math.floor(b / 8) * 8 + 8,
       wait_ = next * e.beat - t;
     if (next < e.n && e.next !== next && wait_ < 0.4) {
       e.next = next;
-      mateAgain(wait_, next + 4 >= e.n && e.n > 16);
+      mateAgain(wait_, next + 8 >= e.n && e.n > 16);
     }
   }
   if (b !== e.k) {
@@ -3221,8 +3228,8 @@ function runEdit(dt) {
     if (e.mate) {
       // the voice says "mate" on the drop
       if (e.say === 'm') {
-        if (b % 4 === 0) say(w[1], 'r');
-        else if (b % 4 === (b < 4 ? 3 : 2)) say('');
+        if (b % 8 === 0) say(w[1], 'r');
+        else if (b === 3 || (b > 8 && b % 8 === 2)) say('');
       } else if (b === 0) say(w[0], 'lo');
       else if (b === 2) say(w[1], 'r');
       else if (b === 4) say('');
@@ -3493,7 +3500,7 @@ function shareText() {
     return `phonkmate daily ${today()}\n${d.rows.join('\n')}\n${site()}`;
   }
   const r = wonBy === me ? 'beat' : wonBy ? 'lost to' : 'drew with';
-  return `${r} ${net?.on ? 'a friend' : foe.fish ? 'something that isn’t kevin' : foe.name} in ${moveCount()} moves on phonkmate. ${site()}`;
+  return `${r} ${net?.on ? 'a friend' : foe.fish ? 'a baby' : foe.name} in ${moveCount()} moves on phonkmate. ${site()}`;
 }
 
 // controls
@@ -3718,7 +3725,9 @@ function reset() {
   locked = false;
   gift = Math.random() < 0.3;
   doom = 0;
-  quiet();
+  fuse = 7 + Math.random() * 9;
+  body.remove('hush', 'glitch');
+  $('gaze').hidden = true;
   wasSel = null;
   $('end').hidden = $('promo').hidden = true;
   if (vibe === Infinity) vibe = 0;
@@ -3847,7 +3856,7 @@ const keep = (k) => (v) => {
   opt[k] = v;
   store.set('opt', JSON.stringify(opt));
 };
-let knownRules = () => {};
+let babyProof = () => {};
 function setup(what, go, label) {
   $('setup').classList.toggle('mates', what === 'mates');
   $('sh').textContent = { bot: 'pick a bot', friend: 'play a friend', mates: 'mate in one' }[what];
@@ -3896,7 +3905,7 @@ function setup(what, go, label) {
         });
         keep('bot')(b.id);
         if (b.fish) wakeFish();
-        knownRules();
+        babyProof();
       };
       who.append(e);
     }
@@ -3917,15 +3926,15 @@ function setup(what, go, label) {
     },
   );
   tell(opt.kind);
-  knownRules = () => {
-    const no = what === 'bot' && opt.bot === 'thing';
+  babyProof = () => {
+    const no = what === 'bot' && opt.bot === 'baby';
     Object.keys(TYPES).forEach((k, i) => {
       const b = $('sType').children[i];
       b.disabled = no && ['hill', 'three'].includes(k);
       if (b.disabled && opt.kind === k) $('sType').children[0].click();
     });
   };
-  knownRules();
+  babyProof();
   seg(
     'sSide',
     [
@@ -3976,6 +3985,7 @@ function begin(o) {
   );
   weigh();
   if (net?.on) return;
+  body.toggle('glitch', broken());
   const met = log.filter((x) => x.vs === foe.id),
     hello = o.again ? 'after' : met.length && Math.random() < 0.6 ? 'back' : 'hi',
     my = gen;
@@ -4189,7 +4199,7 @@ $('cut').onclick = () => {
     old.append(Object.assign(document.createElement('h3'), { textContent: 'or one you played here' }));
   for (const x of rows) {
     const b = document.createElement('button'),
-      name = BOTS.find((o) => o.id === x.vs)?.name || x.vs;
+      name = BOTS.find((o) => o.id === x.vs)?.name || (x.vs === 'friend' ? 'friend' : 'a bot');
     b.className = 'row';
     b.innerHTML = `<span>${{ 1: 'beat', 0: 'lost to', 0.5: 'drew with' }[x.r]} ${name}</span><em>${x.acc ? x.acc + '%' : Math.ceil(x.n / 2) + ' moves'}</em>`;
     b.onclick = () => {
@@ -4199,7 +4209,7 @@ $('cut').onclick = () => {
         x.me,
         { [x.me]: 'you', [other(x.me)]: name },
         null,
-        x.vs === 'thing' && other(x.me),
+        x.vs === 'baby' && other(x.me),
       );
     };
     old.append(b);
@@ -4392,10 +4402,10 @@ function totals(t) {
     t.acc[c] = n ? acc / w : 0;
     t.est[c] = n < 8 ? 0 : Math.round(clamp(1800 * Math.exp(-cp / w / 90), 100, 1800) / 50) * 50;
   }
-  // it filled in its own side of the sheet
+  // the baby fills in his own side
   if (t.its) {
     t.acc[t.its] = 100;
-    t.est[t.its] = '????';
+    t.est[t.its] = 9999;
     t.n[t.its] = { brilliant: 50 + t.sac.filter((x, i) => x && t.h[i].color === t.its).length };
   }
 }
@@ -4412,7 +4422,7 @@ function record(winner) {
   lastTape = null;
   if (h.length < 4) return '';
   const r = winner === me ? 1 : winner ? 0 : 0.5,
-    rated = !friend && !undone,
+    rated = !friend && !undone && !foe.glitch,
     was = rating;
   if (rated) {
     const k = log.filter((x) => x.rate).length < 10 ? 64 : 28;
@@ -4435,15 +4445,14 @@ function record(winner) {
     t = tape(row.pgn, kind, me, { [me]: 'you', [other(me)]: foeName }, winner),
     first = rated
       ? `rating ${rating} (${rating < was ? '' : '+'}${rating - was})`
-      : undone
-        ? 'took a move back, so no rating'
-        : '',
+      : foe.glitch && !friend
+        ? 'doesn’t count, whatever that was'
+        : undone
+          ? 'took a move back, so no rating'
+          : '',
     my = gen;
   lastTape = t;
-  if (foe.fish && !friend) {
-    t.its = other(me);
-    t.names[t.its] = 'not kevin';
-  }
+  if (foe.fish && !friend) t.its = other(me);
   t.known = ev.slice();
   t.ready = listen(t, t.known, (i) => rv === t && progress(i)).then((ok) => {
     if (!ok) return;
@@ -4482,7 +4491,6 @@ function openTape(t, at) {
 function review(pgn, k, mine, names, result, its) {
   const t = tape(pgn, k, mine, names, result);
   t.its = its;
-  if (its) t.names[its] = 'not kevin';
   if (!t.h.length) throw Error('no moves');
   cut(
     () => {
@@ -4547,7 +4555,7 @@ function analysed() {
   s.append(
     note(
       t.its
-        ? 'The other side was already filled in when we got here. Nobody knows who wrote it.'
+        ? 'The baby filled in his own side. In crayon.'
         : 'The big number is a guess at how strong that game was. It tops out at 1800, and it’s only as smart as the librarian.',
       'fine',
     ),

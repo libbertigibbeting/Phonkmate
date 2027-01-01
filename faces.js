@@ -242,76 +242,50 @@ const FACE = {
       o(37, 84, 3.8, '#ff2a33', thin(2))
     );
   },
-  // looks like kevin until it stops bothering. calm and happy are the disguise
-  thing(m) {
-    const id = 'wob' + ++made,
-      bent = (k, body) =>
-        `<defs><radialGradient id="${id}g" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#d9d2c2"/><stop offset=".55" stop-color="#a69d8d"/><stop offset="1" stop-color="#2b2524"/></radialGradient>` +
-        `<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".03 .05" numOctaves="2" seed="4"><animate attributeName="seed" values="4;9;4;4;17;4;23;9" dur="1.7s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="${k}"/></filter></defs><g filter="url(#${id})">${body}</g>`;
-    if (m === 'calm' || m === 'happy') {
-      const w = m === 'happy' ? 25 : 21,
-        teeth = Array.from({ length: 9 }, (_, n) => `M${50 - w + ((n + 1) * w) / 5} 60v8`).join('');
-      return bent(
-        1.5,
-        p('M20 102c0-15 13-20 19-25h22c6 5 19 10 19 25z', '#ddd6c6') +
-          p('M33 66h34c5 3 5 8 0 11H33c-5-3-5-8 0-11z', '#ddd6c6') +
-          p('M50 15C33 15 25 29 25 44s9 29 25 29 25-14 25-29-8-29-25-29z', '#ddd6c6') +
-          o(39, 43, 9.5, '#fff') +
-          o(61, 43, 9.5, '#fff') +
-          `<g class="look">${o(39, 43, 1.7, INK, none)}${o(61, 43, 1.7, INK, none)}</g>` +
-          p(`M${50 - w} 55q${w} 8 ${2 * w} 0q-2 15-${w} 15T${50 - w} 55z`, '#f4efe2', thin(2.6)) +
-          p(teeth, 'none', thin(1.3)) +
-          `<g transform="rotate(7 50 30)">` +
-          p('M25 34C24 12 76 12 75 34Q50 23 25 34z', '#c9a326') +
-          p('M41 27.5Q42 17 50 16.600Q58 17 59 27.500Q50 26 41 27.500z', '#a3242a') +
-          p('M50 16V8', 'none', thin(3.5)) +
-          p('M50 8C40 1 29 2 27 7c5 5 14 5 23 1zM50 8c10-7 21-6 23-1-5 5-14 5-23 1z', '#4d8f99') +
-          '</g>',
-      );
-    }
-    const open = m === 'shock',
-      // crooked teeth along a curve
-      row = (x0, x1, y, bend, len, dir, n) =>
-        Array.from({ length: n }, (_, k) => {
-          const u = (k + 0.5) / n,
-            x = x0 + (x1 - x0) * u,
-            yy = y + bend * 4 * u * (1 - u),
-            r = ((k * 37) % 11) / 11,
-            h = len * (0.55 + r * 0.75) * (0.65 + 1.4 * u * (1 - u)),
-            w = ((x1 - x0) / n) * 0.52;
-          return `M${(x - w).toFixed(1)} ${yy.toFixed(1)}L${(x + (r - 0.5) * 4).toFixed(1)} ${(yy + dir * h).toFixed(1)}L${(x + w).toFixed(1)} ${yy.toFixed(1)}z`;
-        }).join('');
-    return bent(
-      open ? 7 : 4.5,
-      p('M4 102c2-20 24-22 32-27l1-14h26l1 14c8 5 30 7 32 27z', '#0d0a0b', thin(1.5, '#3a3133')) +
-        p(
-          open
-            ? 'M50 4C27 4 18 24 19 45c0 12 2 21 4 30 3 14 14 23 27 23s24-9 27-23c2-9 4-18 4-30C82 24 73 4 50 4z'
-            : 'M50 4C27 4 18 24 19 46c1 24 11 44 31 44s30-20 31-44C82 24 73 4 50 4z',
-          `url(#${id}g)`,
-          thin(2),
-        ) +
-        p('M24 36q2-15 14-14 11 1 11 15-1 14-12 15-13-1-13-16z', '#050304', none) +
-        p('M76 38q-1-17-13-17-11 2-12 15 0 15 12 17 13-1 13-15z', '#050304', none) +
-        p(
-          'M33 50q-3 9-1 17 1 5-1 10M40 51q1 6 0 11M66 52q3 10 0 19M60 52q-1 6 1 9',
-          'none',
-          thin(1.6, '#0c0607'),
-        ) +
-        p('M28 24q-1-5 3-10M70 24q2-4 0-9M31 78q4 3 5 8M47 8q3 6 0 11', 'none', thin(0.9, '#3b2c2a')) +
-        `<g class="look">${o(37, 38, open ? 1.5 : 2, '#fff', none)}${o(63, 38, open ? 1.5 : 2, '#fff', none)}${o(37, 38, 5, '#fff', none + ' opacity=".13"')}${o(63, 38, 5, '#fff', none + ' opacity=".13"')}</g>` +
-        (open
-          ? p('M25 60q25-12 50 0 5 17-5 31-20 11-40 0-10-14-5-31z', '#070203', thin(1.5)) +
-            p(row(26, 74, 60, -6, 17, 1, 13), '#d8cfb4', none) +
-            p(row(30, 70, 90, 5, 15, -1, 11), '#c9bf9f', none)
-          : p('M19 57q31 23 62-2-1 12-13 21-18 9-36 1Q20 69 19 57z', '#070203', thin(1.5)) +
-            p(row(20, 80, 57.5, 11, 9, 1, 19), '#d8cfb4', none) +
-            p(row(26, 75, 72.5, 7, 9, -1, 16), '#c9bf9f', none)) +
-        `<g transform="rotate(${open ? 19 : 13} 50 26) translate(3 -6)">` +
-        p('M27 31C27 13 74 11 74 32l-7-4-5 5-9-7-6 6-9-5-5 6z', '#6b5a1c', thin(1.8)) +
-        p('M50 15l1-9', 'none', thin(2.5)) +
-        p('M51 6c8-8 19-8 22-3-6 6-14 6-22 3z', '#2c4f55', thin(1.5)) +
-        '</g>',
+  baby(m) {
+    const evil = m === 'shock',
+      eye = (x) =>
+        evil
+          ? o(x, 50, 9, '#ff2a33') +
+            o(x, 50, 4, '#fff', none) +
+            p(`M${x - 26} 50l26-2.500 26 2.500-26 2.500z`, '#ff8a90', none)
+          : m === 'happy'
+            ? p(`M${x - 9} 52q9-11 18 0`, 'none', thin(4.5))
+            : o(x, 50, 9.5, INK) + o(x - 3, 46.5, 3.2, '#fff', none) + o(x + 3, 54, 1.6, '#fff', none);
+    return (
+      p('M24 102q2-18 18-21h16q16 3 18 21z', BODY) +
+      p('M31 80q19 12 38 0 6 14-6 22H37Q25 94 31 80z', '#7f95ff') +
+      `<g transform="translate(41.500 84) scale(.4)">${p('M13 40h18q0-12-6-16 5-3 2-9a7 7 0 1 0-10 0q-3 6 2 9-6 4-6 16z', '#fff', thin(5))}</g>` +
+      o(13, 55, 7.5, BODY) +
+      o(87, 55, 7.5, BODY) +
+      p('M50 12C22 12 11 34 13 53c2 20 18 31 37 31s35-11 37-31C89 34 78 12 50 12z', BODY) +
+      p('M50 13c-9-1-10-12-1-11 7 1 6 9 0 8', 'none', thin(4)) +
+      eye(33) +
+      eye(67) +
+      (evil
+        ? p('M20 36l20 6M80 36l-20 6', 'none', thin(4.5))
+        : m === 'mad'
+          ? p('M24 38l16-5M76 38l-16-5', 'none', thin(4))
+          : '') +
+      (evil ? '' : o(22, 63, 5, '#ff9fb0', none) + o(78, 63, 5, '#ff9fb0', none)) +
+      (m === 'happy'
+        ? p('M35 62q15 5 30 0 0 16-15 16T35 62z', '#ff2a33') + p('M47 64h7v6h-7z', '#fff', thin(1.8))
+        : m === 'mad'
+          ? p('M37 76q0-13 13-13t13 13q-13 5-26 0z', '#ff2a33') +
+            p('M28 60q-5 12-3 24M72 60q5 12 3 24', 'none', thin(9)) +
+            p('M28 60q-5 12-3 24M72 60q5 12 3 24', 'none', thin(4.5, '#27d6ee'))
+          : p('M37 68q0-8 13-8t13 8-13 8-13-8z', '#ff2a33') +
+            o(50, 68, 4, '#fff') +
+            `<g class="suck">${o(50, 77, 6.5, 'none', thin(7))}${o(50, 77, 6.5, 'none', thin(3, '#7f95ff'))}</g>`)
+    );
+  },
+  glitch(m) {
+    const id = 'gl' + ++made,
+      pic = `<image href="./pl-${m}.webp" width="100" height="100"/>`;
+    return (
+      `<defs><clipPath id="${id}a"><path d="M-20 36h140v9h-140z"/></clipPath><clipPath id="${id}b"><path d="M-20 63h140v6h-140z"/></clipPath></defs>` +
+      pic +
+      `<g clip-path="url(#${id}a)"><g class="gl g1">${pic}</g></g><g clip-path="url(#${id}b)"><g class="gl g2">${pic}</g></g>`
     );
   },
 };

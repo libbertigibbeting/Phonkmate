@@ -1251,6 +1251,9 @@ body.rec #cap {
   width: 84px;
   height: 84px;
 }
+#bye i:has(image) ~ q {
+  color: #f3eee2;
+}
 #bye q {
   font:
     400 24px/1.15 Anton,
@@ -1384,119 +1387,137 @@ body.rec #cap {
   transition: 0.15s;
 }
 
-/* not kevin */
-.look {
-  translate: calc(var(--lx, 0) * 3px) calc(var(--ly, 0) * 3px);
+.suck {
+  animation: suck 0.5s ease-in-out infinite alternate;
 }
-#scare {
+@keyframes suck {
+  100% {
+    translate: 0 -2.5px;
+  }
+}
+
+/* pl4yer_ */
+svg:has(image) {
+  filter: none !important;
+}
+.gl {
+  animation: tear 2.9s steps(1) infinite;
+}
+.g1 {
+  animation-duration: 2.1s;
+  animation-delay: -0.7s;
+}
+.g2 {
+  animation-duration: 3.7s;
+  animation-delay: -1.9s;
+}
+.g3 {
+  animation-duration: 1.7s;
+  animation-delay: -0.4s;
+}
+#gaze {
   position: fixed;
-  inset: 0;
-  z-index: 34;
-  overflow: hidden;
-  background: #000;
-  display: grid;
-  place-items: center;
+  z-index: 29;
+  pointer-events: none;
+  animation: rise-up 2s ease-out backwards;
+  mask: linear-gradient(#000 72%, #0000 96%);
 }
-#scare > * {
-  grid-area: 1/1;
-}
-#scare svg {
-  display: block;
-  width: min(96vw, 80vh);
-  aspect-ratio: 1;
+#gaze svg {
+  width: 100%;
+  height: 100%;
   overflow: visible;
+  filter: none;
 }
-#scare p {
-  color: #b9b2a5;
-  font-size: 19px;
-  letter-spacing: 0.06em;
-}
-.haunt {
-  background: #000;
-}
-.haunt :is(#bg, #eq) {
+#gaze.bye {
   opacity: 0;
+  transition: opacity 0.4s;
 }
-.haunt #bd,
-.haunt #pB,
-.haunt #side {
-  filter: saturate(0.25) brightness(0.72) contrast(1.1);
+.hush :is(#bg, #eq) {
+  opacity: 0;
+  transition: opacity 0.8s;
 }
-.haunt #bd::after {
-  opacity: 1;
-  background: radial-gradient(#0000 22%, #000d 105%);
+.hush :is(#pT, #keys, #top) {
+  opacity: 0.15;
+  transition: opacity 0.8s;
 }
-.haunt #pT .fc {
-  background: #000 !important;
+.hush #moves {
+  visibility: hidden;
 }
-.haunt #pT .fc svg {
-  width: 66px;
-  height: 66px;
-  left: -6px;
-  clip-path: none;
-  animation: loom 7s steps(1) infinite;
+#bd > .scorch {
+  z-index: 1;
+  background: radial-gradient(closest-side, #0b090aee 20%, #1a0d0caa 55%, #0000);
 }
-.haunt #pT b {
-  margin-left: 14px;
-  color: #b9b2a5;
+.glitch #bd {
+  animation: slip 5.3s steps(1) infinite;
 }
-#back {
-  position: relative;
-  z-index: 9;
+.glitch :is(#title, #msg, .pl b) {
+  animation: split 3.1s steps(1) infinite;
 }
-.haunt #msg {
-  color: #b9b2a5;
+#app #talk.glitch {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  background: #0b090a;
+  color: #e9edf5;
+  text-shadow:
+    -1.5px 0 #ff2038,
+    1.5px 0 #27d6ee;
 }
-#app #talk.bare {
-  margin-left: 16px;
-  background: #000;
-  color: #cfc8b8;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  clip-path: none;
-  animation: none;
-}
-#app #talk.thing:not(.bare) {
-  letter-spacing: 0.02em;
-}
-.haunt #end .card {
-  background: #050404;
-  border-color: #3a3133;
-}
-.haunt #bye i {
-  background: #000;
-}
-.haunt #bye q {
-  color: #cfc8b8;
-}
-@keyframes loom {
+@keyframes tear {
   0%,
   100% {
-    rotate: 0deg;
-    scale: 1;
+    translate: 0 0;
   }
-  31% {
-    rotate: -9deg;
+  38% {
+    translate: -7px 0;
   }
-  33% {
-    rotate: 4deg;
-    scale: 1.09;
+  42% {
+    translate: 5px 0;
   }
-  34% {
-    rotate: -9deg;
-    scale: 1;
+  46% {
+    translate: 0 0;
   }
-  62% {
-    rotate: 11deg;
+  81% {
+    translate: 9px 0;
   }
-  88% {
-    rotate: 11deg;
-    scale: 1.22;
-    translate: 3px 4px;
+  85% {
+    translate: 0 0;
   }
-  89% {
-    rotate: 2deg;
-    scale: 1;
+}
+@keyframes slip {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  47% {
+    translate: -5px 0;
+  }
+  48.5% {
+    translate: 4px 2px;
+  }
+  50% {
+    translate: 0 0;
+  }
+}
+@keyframes split {
+  0%,
+  100% {
+    text-shadow: none;
+    translate: 0 0;
+  }
+  60% {
+    text-shadow:
+      -3px 0 #ff2038,
+      3px 0 #27d6ee;
+    translate: 3px 0;
+  }
+  65% {
+    text-shadow: none;
+    translate: 0 0;
+  }
+}
+@keyframes rise-up {
+  0% {
+    translate: 0 9%;
+    opacity: 0;
   }
 }
 
