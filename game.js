@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=17';
-import { face } from './faces.js?v=17';
-import { PIECES, NANNY } from './pieces.js?v=17';
+import { BOTS } from './bots.js?v=18';
+import { face } from './faces.js?v=18';
+import { PIECES, NANNY } from './pieces.js?v=18';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -3634,21 +3634,60 @@ function solved(mv) {
       best = run.got;
       store.set('best', best);
       const st = STYLES.find((s) => s.need === best);
-      if (st) unlocked = st.name;
+      if (st) hooray(st);
     }
     endCard(
       run.puz.line && !game.isCheckmate() ? SETS[run.puz.k].title : 'checkmate',
       mv.san,
-      tally(run.got) + (unlocked ? `\nnew edit style: ${unlocked}` : ''),
+      tally(run.got),
       'next one',
       { edit: game.isCheckmate() },
     );
-    unlocked = '';
   }
   hud();
   $('msg').textContent = $('eh').textContent;
 }
-let unlocked = '';
+// got something new. waits for the edit to finish so it isn't missed
+let gifts = 0;
+async function hooray(st) {
+  const my = ++gifts,
+    box = $('got');
+  await wait(300);
+  while (E || cutting) await wait(150);
+  await wait(500);
+  if (my !== gifts) return;
+  const left_ = STYLES.find((x) => x.need > best);
+  box.style.setProperty('--c', st.colour);
+  $('gName').textContent = st.name + ' unlocked';
+  $('gWhat').textContent = left_
+    ? `new colour. next one at ${left_.need} in a row`
+    : 'that’s all of them. you’re cooked';
+  $('gUse').textContent = 'use it';
+  box.classList.remove('out');
+  box.hidden = false;
+  sfx('promo', 1);
+  sfx('impact', 0.35, 1.2);
+  let t = 0;
+  const away = async (ms) => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      box.classList.add('out');
+      await wait(calm ? 0 : 220);
+      if (my === gifts) box.hidden = true;
+    }, ms);
+  };
+  $('gUse').onclick = () => {
+    store.set('style', st.id);
+    dress();
+    looks();
+    backdrop();
+    $('gUse').textContent = 'it’s on';
+    sfx('impact', 0.4);
+    away(900);
+  };
+  $('gX').onclick = () => away(0);
+  away(10000);
+}
 const uci = (m) => ({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
 const answerOf = () =>
   run.puz.line

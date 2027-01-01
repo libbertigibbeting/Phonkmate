@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <style id="men"></style>
-    <link rel="stylesheet" href="style.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=18" />
   </head>
   <body>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
@@ -87,6 +87,11 @@
     <div id="ring" role="alertdialog" aria-labelledby="rName" aria-describedby="rWhat" hidden>
       <div><b id="rName"></b><span id="rWhat"></span></div>
       <button id="ry">play</button><button id="rn">no</button>
+    </div>
+    <div id="got" role="status" hidden>
+      <svg viewBox="0 -2 112 102" aria-hidden="true"><path d="M43 0L55 15L64 27L70 42L72 58V98H18L21 84L39 66L43 53L31 58L24 66L21 74L8 71L2 61L3 53L17 31L21 20L38 12z" /><g><path d="M60 13H84L79 25H68z" /><path d="M71 29H104L99 41H76z" /><path d="M78 45H92L87 57H79z" /><path d="M79 61H111L106 73H79z" /><path d="M79 77H98L93 98H79z" /></g><path class="eye" d="M12 46L24 31L53 25L38 38z" /></svg>
+      <div><b id="gName"></b><span id="gWhat"></span></div>
+      <button id="gUse">use it</button><button id="gX" aria-label="Close">x</button>
     </div>
     <div id="vs" role="status" hidden></div>
     <div id="gaze" aria-hidden="true" hidden></div>
@@ -215,6 +220,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=17"></script>
+    <script type="module" src="game.js?v=18"></script>
   </body>
 </html>
