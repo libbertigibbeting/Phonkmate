@@ -97,22 +97,26 @@ export const PIECES = {
   },
 };
 
-// against the baby they say these instead half the time
-export const NANNY = {
+// across from the thing that isn't kevin, most of them say these instead
+export const DREAD = {
   mine: [
-    'it’s a BABY',
-    'why is he staring at me',
-    'he drooled on me',
-    'where are his parents',
-    'we can take him. he can’t even walk',
-    'he’s smiling. i don’t like it',
-    'is he allowed to do that??',
+    'that’s not kevin',
+    'don’t look at it',
+    'it hasn’t blinked',
+    'why does it know my name',
+    'i want to go back in the box',
+    'something’s behind the board',
+    'did you hear that',
+    'please play faster',
+    'i don’t want to be the next one',
   ],
   his: [
-    'i’m so sticky',
-    'he had me in his mouth',
-    'i work for a baby',
-    'he chewed my base',
-    'don’t make him cry',
+    'help us',
+    'we used to be yours',
+    'don’t let it win',
+    'it doesn’t let us sleep',
+    'it’s so quiet in here',
+    'run',
+    'i had a family. i think',
   ],
 };

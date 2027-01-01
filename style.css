@@ -1384,12 +1384,119 @@ body.rec #cap {
   transition: 0.15s;
 }
 
-.suck {
-  animation: suck 0.5s ease-in-out infinite alternate;
+/* not kevin */
+.look {
+  translate: calc(var(--lx, 0) * 3px) calc(var(--ly, 0) * 3px);
 }
-@keyframes suck {
+#scare {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+  overflow: hidden;
+  background: #000;
+  display: grid;
+  place-items: center;
+}
+#scare > * {
+  grid-area: 1/1;
+}
+#scare svg {
+  display: block;
+  width: min(96vw, 80vh);
+  aspect-ratio: 1;
+  overflow: visible;
+}
+#scare p {
+  color: #b9b2a5;
+  font-size: 19px;
+  letter-spacing: 0.06em;
+}
+.haunt {
+  background: #000;
+}
+.haunt :is(#bg, #eq) {
+  opacity: 0;
+}
+.haunt #bd,
+.haunt #pB,
+.haunt #side {
+  filter: saturate(0.25) brightness(0.72) contrast(1.1);
+}
+.haunt #bd::after {
+  opacity: 1;
+  background: radial-gradient(#0000 22%, #000d 105%);
+}
+.haunt #pT .fc {
+  background: #000 !important;
+}
+.haunt #pT .fc svg {
+  width: 66px;
+  height: 66px;
+  left: -6px;
+  clip-path: none;
+  animation: loom 7s steps(1) infinite;
+}
+.haunt #pT b {
+  margin-left: 14px;
+  color: #b9b2a5;
+}
+#back {
+  position: relative;
+  z-index: 9;
+}
+.haunt #msg {
+  color: #b9b2a5;
+}
+#app #talk.bare {
+  margin-left: 16px;
+  background: #000;
+  color: #cfc8b8;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  clip-path: none;
+  animation: none;
+}
+#app #talk.thing:not(.bare) {
+  letter-spacing: 0.02em;
+}
+.haunt #end .card {
+  background: #050404;
+  border-color: #3a3133;
+}
+.haunt #bye i {
+  background: #000;
+}
+.haunt #bye q {
+  color: #cfc8b8;
+}
+@keyframes loom {
+  0%,
   100% {
-    translate: 0 -2.5px;
+    rotate: 0deg;
+    scale: 1;
+  }
+  31% {
+    rotate: -9deg;
+  }
+  33% {
+    rotate: 4deg;
+    scale: 1.09;
+  }
+  34% {
+    rotate: -9deg;
+    scale: 1;
+  }
+  62% {
+    rotate: 11deg;
+  }
+  88% {
+    rotate: 11deg;
+    scale: 1.22;
+    translate: 3px 4px;
+  }
+  89% {
+    rotate: 2deg;
+    scale: 1;
   }
 }
 

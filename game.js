@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=8';
-import { face } from './faces.js?v=7';
-import { PIECES, NANNY } from './pieces.js?v=7';
+import { BOTS } from './bots.js?v=9';
+import { face } from './faces.js?v=9';
+import { PIECES, DREAD } from './pieces.js?v=9';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -338,7 +338,7 @@ function mateAgain(inSecs, closing) {
     t = ac.currentTime + Math.max(0, inSecs - lead),
     cutIn = Math.max(0, lead - inSecs);
   s.buffer = buf.vt;
-  f.gain.value = 1.3;
+  f.gain.value = 0.85;
   s.connect(f).connect(out);
   s.start(t, from + cutIn, len - cutIn);
   const d = mus.gain;
@@ -1814,7 +1814,8 @@ function person(c) {
   if (rush) return { name: c === me ? 'you' : side(c), sub: c === me ? side(c) : '', pic: c + 'k' };
   if (c === me) return { name: 'you', sub: side(c), pic: c + 'k' };
   if (net?.on) return { name: 'friend', sub: side(c), pic: c + 'k' };
-  return { name: foe.name, sub: foe.shown || foe.rating, pic: 'fc', colour: foe.colour };
+  if (bare) return { name: 'not kevin', sub: '', pic: 'fc', colour: '#0b090a' };
+  return { name: foe.fish ? 'kevin' : foe.name, sub: foe.shown || foe.rating, pic: 'fc', colour: foe.colour };
 }
 const faces = () => {
   for (const [p, c] of [
@@ -1889,9 +1890,13 @@ function status() {
     : mine
       ? game.inCheck()
         ? 'check'
-        : 'your move'
+        : bare
+          ? 'it’s waiting'
+          : 'your move'
       : !net?.on
-        ? foe.name + ' is thinking'
+        ? bare
+          ? 'don’t look up'
+          : foe.name.replace('?', '') + ' is thinking'
         : net.conn?.open
           ? 'their move'
           : 'they dropped, waiting';
@@ -1963,7 +1968,7 @@ function chirp(s, k, { odds = 1, now, line: said_ } = {}) {
   if (!now && performance.now() - chirped < 2400) return '';
   chirped = performance.now();
   bd.querySelectorAll('.say').forEach((e) => e.remove());
-  const pool = foe.fish && !net?.on && Math.random() < 0.6 ? NANNY[q.color === me ? 'mine' : 'his'] : L,
+  const pool = bare && Math.random() < 0.8 ? DREAD[q.color === me ? 'mine' : 'his'] : L,
     fresh = pool.filter((x) => !spoken.includes(x)),
     l = said_ || rnd(fresh.length ? fresh : pool),
     [x, y] = xy(s),
@@ -2107,29 +2112,35 @@ let said = 0,
   lost = 'pawn',
   told = new Set(),
   spoken = [];
-function mood(m = doom ? 'shock' : 'calm') {
+function mood(m = 'calm') {
+  if (foe.fish) m = !bare ? (m === 'happy' ? m : 'calm') : m === 'happy' || m === 'shock' ? 'shock' : 'mad';
   const i = $('pT').querySelector('i'),
     k = foe.id + m;
   if (i.dataset.k === k) return;
   i.dataset.k = k;
   i.innerHTML = face(foe.id, m);
 }
+const linesFor = (k) => (bare && foe.dark ? foe.dark[k] : foe[k]);
 function pickLine(k) {
-  const fresh = foe[k].filter((x) => !spoken.includes(x)),
-    l = rnd(fresh.length ? fresh : foe[k]);
+  const all = linesFor(k),
+    fresh = all.filter((x) => !spoken.includes(x)),
+    l = rnd(fresh.length ? fresh : all);
   spoken.push(l);
   if (spoken.length > 60) spoken.shift();
-  return l.replaceAll('{p}', lost);
+  return l
+    .replaceAll('{p}', lost)
+    .replaceAll('{time}', new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
 }
 function talk(k, { odds = 1, p, t: type } = {}) {
-  if (rush || rv || net?.on || demo || menu || !foe[k] || (Math.random() > odds && !foe.bait)) return '';
+  if (rush || rv || net?.on || demo || menu || !linesFor(k) || (Math.random() > odds && !foe.bait)) return '';
   if (performance.now() - said < (foe.bait ? 1700 : 2600) && !ALWAYS.includes(k)) return '';
   said = performance.now();
   if (p) lost = NAME[p];
   const t = $('talk'),
     l = pickLine(k)
       .replaceAll('{t}', NAME[type] || 'piece')
-      .replaceAll('{n}', doom),
+      .replaceAll('{n}', doom)
+      .replace(/\b1 moves/, (x) => x.replace('moves', 'move')),
     hit = Object.keys(MOOD).find((m) => MOOD[m].includes(k)) || 'calm';
   clearTimeout(hush);
   clearInterval(typing);
@@ -2137,7 +2148,7 @@ function talk(k, { odds = 1, p, t: type } = {}) {
   void t.offsetWidth;
   t.setAttribute('aria-label', l);
   t.style.setProperty('--c', foe.colour);
-  t.className = foe.id;
+  t.className = foe.id + (bare ? ' bare' : '');
   mood(hit);
   if (!calm)
     $('pT')
@@ -2155,17 +2166,22 @@ function talk(k, { odds = 1, p, t: type } = {}) {
   const step = () => {
     t.textContent = l.slice(0, n);
     if (n % 2 && l[n - 1] !== ' ')
-      sfx('move' + (1 + (n % 3)), 0.16, foe.pitch * (0.94 + Math.random() * 0.14));
+      sfx(
+        'move' + (1 + (n % 3)),
+        bare ? 0.1 : 0.16,
+        (bare ? 0.42 : foe.pitch) * (0.94 + Math.random() * 0.14),
+      );
     if (n++ >= l.length) clearInterval(typing);
   };
   step();
-  if (!calm) typing = setInterval(step, 26);
+  if (!calm) typing = setInterval(step, bare ? 62 : 26);
+  if (bare && Math.random() < 0.35) whisper();
   hush = setTimeout(
     () => {
       t.textContent = '';
       if (!over) mood();
     },
-    2600 + l.length * 62,
+    2600 + l.length * (bare ? 110 : 62),
   );
   // your side doesn't just take it
   if (
@@ -2457,7 +2473,7 @@ async function play(m) {
   const p = mv.captured;
   if (fork) talk(mine ? 'forked' : 'fork');
   else if (p === 'q') talk(mine ? 'bigloss' : 'bigtake', { p });
-  else if (sac && mine) talk('sac');
+  else if (sac) talk(mine ? 'sac' : 'gift');
   else if (mv.promotion && mine) talk('promo');
   else if (game.inCheck()) talk(mine ? 'checked' : 'check', { odds: 0.6 });
   else if (lv) talk(mine ? 'lose' : 'take', { odds: 0.75, p });
@@ -2523,13 +2539,14 @@ async function answer() {
   await wait(Math.max(0, (450 + Math.random() * 600) * hurry - performance.now() + at));
   if (my === gen && !over) play({ from: m.from, to: m.to, promotion: m.promotion });
 }
-// the baby is Stockfish. it loads the first time someone picks him
+// the one that isn't kevin is Stockfish. it loads the first time someone picks it
 let fish = null,
-  doom = 0;
+  doom = 0,
+  bare = false;
 function wakeFish() {
   return (fish ??= new Promise((ok) => {
     let heard = null,
-      mate = 0;
+      lines = {};
     const w = new Worker('stockfish/stockfish-19-lite-single.js'),
       tell = (x) => w.postMessage(x);
     w.onerror = () => {
@@ -2541,25 +2558,56 @@ function wakeFish() {
       const l = String(data);
       if (l === 'readyok')
         ok((moves, fen, ms) => {
-          mate = 0;
-          tell(`position ${fen ? 'fen ' + fen : 'startpos'} moves ${moves}`);
+          lines = {};
+          tell(`position fen ${fen} moves ${moves}`);
           tell('go movetime ' + ms);
           return new Promise((done) => (heard = done));
         });
-      if (l.startsWith('info')) {
-        const m = l.match(/ score (mate|cp) (-?\d+)/);
-        if (m) mate = m[1] === 'mate' ? +m[2] : 0;
+      const m = !l.includes('bound') && l.match(/ multipv (\d+) score (mate|cp) (-?\d+) .* pv (\S+)/);
+      if (m) {
+        const n = +m[3],
+          mate = m[2] === 'mate' ? n : 0;
+        lines[m[1]] = { move: m[4], mate, cp: mate ? Math.sign(n) * (30000 - Math.abs(n) * 100) : n };
       }
-      if (l.startsWith('bestmove')) heard?.({ move: l.split(' ')[1], mate });
+      if (l.startsWith('bestmove')) heard?.({ move: l.split(' ')[1], lines: Object.values(lines) });
     };
     tell('uci');
+    tell('setoption name MultiPV value 14');
     tell('setoption name Hash value 32');
     tell('isready');
   }));
 }
+// fastest mate first. without one, throw away as much as it can get away with and still be winning
+function cruelest({ move, lines }) {
+  const all = lines.sort((a, b) => b.cp - a.cp),
+    top = all[0];
+  let pick = { move, mate: 0 },
+    most = -Infinity;
+  for (const a of all) {
+    const G = new Chess(game.fen()),
+      mv = G.move({ from: a.move.slice(0, 2), to: a.move.slice(2, 4), promotion: a.move[4] }),
+      sac = !G.isGameOver() && offers(G, mv),
+      drop = top.cp - a.cp;
+    if (
+      top.mate > 0
+        ? !(a.mate > 0 && a.mate <= top.mate + (sac ? 1 : 0))
+        : sac
+          ? !((a.cp >= 0 && drop <= 25) || (a.cp >= 200 && drop <= Math.max(25, top.cp * 0.6)))
+          : drop > 12
+    )
+      continue;
+    const fun =
+      (top.mate > 0 ? -a.mate * 100 : a.cp / 10) + (sac ? 1000 + VAL[sac] * 20 : 0) + (G.inCheck() ? 8 : 0);
+    if (fun > most) {
+      most = fun;
+      pick = a;
+    }
+  }
+  return pick;
+}
 async function deepThink(hurry) {
   const my = gen,
-    slow = setTimeout(() => my === gen && ($('msg').textContent = 'baby is waking up'), 1200),
+    slow = setTimeout(() => my === gen && ($('msg').textContent = 'it’s waking up'), 1200),
     ask = await Promise.race([wakeFish(), wait(25000)]);
   clearTimeout(slow);
   if (!ask || my !== gen) return null;
@@ -2568,15 +2616,176 @@ async function deepThink(hurry) {
     first = h[0]?.before ?? game.fen(),
     ms = Math.round(clock ? clamp(1500 * hurry, 80, left[other(me)] / 12) : 1500),
     r = await Promise.race([ask(h.map((m) => m.lan).join(' '), first, ms), wait(ms + 9000)]);
-  if (!r?.move || r.move === '(none)') return null;
-  if (my === gen && r.mate > 0) {
-    // counted after this move lands
-    const news = !doom || r.mate - 1 < doom - 2;
-    doom = r.mate - 1;
-    if (doom && news) talk('matein');
-    else mood();
+  if (!r?.move || r.move === '(none)' || my !== gen) return null;
+  const a = cruelest(r);
+  if (!bare && !net?.on && h.length && (a.mate > 0 || h.filter((m) => m.color === me).length > 3)) {
+    await unmask();
+    if (my !== gen) return null;
   }
-  return { from: r.move.slice(0, 2), to: r.move.slice(2, 4), promotion: r.move[4] };
+  if (a.mate > 0) {
+    // counted after this move lands
+    const news = !doom || a.mate - 1 < doom - 2;
+    doom = a.mate - 1;
+    if (doom && news) talk('matein');
+  }
+  return { from: a.move.slice(0, 2), to: a.move.slice(2, 4), promotion: a.move[4] };
+}
+
+// it stops being kevin
+async function unmask() {
+  const my = gen,
+    box = $('scare'),
+    f = box.firstElementChild,
+    p = box.lastElementChild,
+    put = (m) => (f.innerHTML = face(foe.id, m));
+  hold = true;
+  stopMusic(1.6);
+  clearInterval(typing);
+  $('talk').textContent = '';
+  bd.querySelectorAll('.say').forEach((e) => e.remove());
+  const stop = () => {
+    box.hidden = true;
+    f.getAnimations().forEach((a) => a.cancel());
+  };
+  const step = async (ms) => {
+    await wait(ms);
+    if (my === gen) return true;
+    stop();
+    return false;
+  };
+  f.innerHTML = p.textContent = '';
+  box.hidden = false;
+  if (!(await step(1500))) return;
+  const words = rnd(['kevin went home.', 'kevin is not here.', 'you can stop calling me kevin.']);
+  for (let i = 1; i <= words.length; i++) {
+    p.textContent = words.slice(0, i);
+    sfx('move2', 0.12, 0.4);
+    if (!(await step(70))) return;
+  }
+  if (!(await step(1100))) return;
+  p.textContent = '';
+  if (!calm) {
+    put('mad');
+    whisper(0.5);
+    f.animate(
+      [
+        { scale: 0.22, opacity: 0 },
+        { scale: 0.34, opacity: 0.55 },
+      ],
+      { duration: 1900, fill: 'forwards', easing: 'ease-in' },
+    );
+    if (!(await step(1750))) return;
+    put('shock');
+    sfx('impact', 1, 0.5);
+    sfx('impact', 0.8, 0.75);
+    whisper(1, 1);
+    f.animate(
+      [
+        { scale: 0.4, opacity: 1, translate: '0 0' },
+        { scale: 1.9, opacity: 1, translate: '-2% 3%', offset: 0.28 },
+        { scale: 2.05, opacity: 1, translate: '2% -1%', offset: 0.5 },
+        { scale: 2.3, opacity: 1, translate: '-1% 2%' },
+      ],
+      { duration: 620, fill: 'forwards', easing: 'cubic-bezier(.1,.9,.3,1)' },
+    );
+    if (!(await step(600))) return;
+    f.innerHTML = '';
+    if (!(await step(650))) return;
+  }
+  stop();
+  bare = true;
+  body.add('haunt');
+  drone();
+  mood();
+  hud();
+  hold = false;
+  talk('yap');
+  await wait(1500);
+}
+// whatever it says under its breath: his own voice clips, backwards and slow
+let back_ = {},
+  hum = null;
+function whisper(vol = 0.3, rate = 0.55) {
+  const k = rnd(['vr', 'vq', 'vt']),
+    b = buf[k];
+  if (!ac || !b) return;
+  if (!back_[k]) {
+    const n = (back_[k] = ac.createBuffer(1, b.length, b.sampleRate));
+    n.copyToChannel(new Float32Array(b.getChannelData(0)).reverse(), 0);
+  }
+  const s = ac.createBufferSource(),
+    f = ac.createBiquadFilter(),
+    v = ac.createGain(),
+    d = ac.createDelay(1),
+    e = ac.createGain();
+  s.buffer = back_[k];
+  s.playbackRate.value = rate * (0.9 + Math.random() * 0.2);
+  f.type = 'bandpass';
+  f.frequency.value = 900;
+  f.Q.value = 0.5;
+  v.gain.value = vol;
+  d.delayTime.value = 0.31;
+  e.gain.value = 0.5;
+  s.connect(f).connect(v).connect(out);
+  v.connect(d).connect(e).connect(d);
+  e.connect(out);
+  s.start(0, Math.random() * Math.max(0, b.duration - 1.6), 1.5);
+}
+// one of the songs, dragged down until it's just a room
+function drone() {
+  if (!ac || !buf[LOBBY] || hum) return;
+  const s = ac.createBufferSource(),
+    f = ac.createBiquadFilter(),
+    v = ac.createGain(),
+    lfo = ac.createOscillator(),
+    dep = ac.createGain(),
+    [d, bpm] = CUE[LOBBY];
+  s.buffer = buf[LOBBY];
+  s.loop = true;
+  s.loopStart = d;
+  s.loopEnd = d + (16 * 60) / bpm;
+  s.playbackRate.value = 0.27;
+  f.type = 'lowpass';
+  f.frequency.value = 260;
+  f.Q.value = 4;
+  lfo.frequency.value = 0.09;
+  dep.gain.value = 110;
+  lfo.connect(dep).connect(f.frequency);
+  v.gain.setValueAtTime(0, ac.currentTime);
+  v.gain.linearRampToValueAtTime(0.7, ac.currentTime + 3);
+  s.connect(f).connect(v).connect(out);
+  s.start(0, d);
+  lfo.start();
+  hum = { s, lfo, v, beat: setInterval(heart, 250), at: 0 };
+}
+// quicker the closer you are to being mated
+function heart() {
+  if (!hum || document.hidden) return;
+  hum.v.gain.setTargetAtTime(E ? 0 : 0.7, ac.currentTime, 0.3);
+  if (E || over || performance.now() < hum.at) return;
+  hum.at = performance.now() + (doom ? clamp(450 + doom * 90, 500, 1100) : 1500);
+  sfx('impact', 0.3, 0.42);
+  setTimeout(() => hum && !E && sfx('impact', 0.18, 0.38), 190);
+}
+function quiet() {
+  body.remove('haunt');
+  bare = false;
+  $('scare').hidden = true;
+  if (!hum) return;
+  clearInterval(hum.beat);
+  hum.v.gain.cancelScheduledValues(ac.currentTime);
+  hum.v.gain.setTargetAtTime(0, ac.currentTime, 0.15);
+  hum.s.stop(ac.currentTime + 1);
+  hum.lfo.stop(ac.currentTime + 1);
+  hum = null;
+}
+// the pupils follow your finger
+addEventListener('pointermove', watched);
+addEventListener('pointerdown', watched);
+function watched(e) {
+  const r = document.documentElement.style;
+  r.setProperty('--lx', ((e.clientX / innerWidth) * 2 - 1).toFixed(2));
+  r.setProperty('--ly', ((e.clientY / innerHeight) * 2 - 1).toFixed(2));
 }
 // plays like a clown until he's losing, then suddenly he's good. some games he just lets you have it
 let locked = false,
@@ -2622,7 +2831,8 @@ function lastWords(k) {
   $('bye').hidden = !l;
   if (!l) return;
   $('bye').style.setProperty('--c', foe.colour);
-  $('bye').innerHTML = `<i>${face(foe.id, k === 'win' ? 'happy' : k === 'loss' ? 'mad' : 'calm')}</i>`;
+  $('bye').innerHTML =
+    `<i>${face(foe.id, bare ? (k === 'win' ? 'shock' : 'mad') : k === 'win' ? 'happy' : k === 'loss' ? 'mad' : 'calm')}</i>`;
   $('bye').append(Object.assign(document.createElement('q'), { textContent: l }));
 }
 function endCard(title, text, note, again, extra = {}) {
@@ -2645,7 +2855,7 @@ function prep(mv, won) {
     return;
   }
   const title = {
-    mate: win ? 'checkmate' : foe.fish && !net?.on ? 'mated by a baby' : 'mated',
+    mate: win ? 'checkmate' : foe.fish && !net?.on ? 'it got you' : 'mated',
     hill: win ? 'king of the hill' : 'they took the hill',
     three: win ? 'three checks' : 'checked three times',
   }[won];
@@ -3283,7 +3493,7 @@ function shareText() {
     return `phonkmate daily ${today()}\n${d.rows.join('\n')}\n${site()}`;
   }
   const r = wonBy === me ? 'beat' : wonBy ? 'lost to' : 'drew with';
-  return `${r} ${net?.on ? 'a friend' : foe.fish ? 'a baby' : foe.name} in ${moveCount()} moves on phonkmate. ${site()}`;
+  return `${r} ${net?.on ? 'a friend' : foe.fish ? 'something that isn’t kevin' : foe.name} in ${moveCount()} moves on phonkmate. ${site()}`;
 }
 
 // controls
@@ -3508,6 +3718,7 @@ function reset() {
   locked = false;
   gift = Math.random() < 0.3;
   doom = 0;
+  quiet();
   wasSel = null;
   $('end').hidden = $('promo').hidden = true;
   if (vibe === Infinity) vibe = 0;
@@ -3636,7 +3847,7 @@ const keep = (k) => (v) => {
   opt[k] = v;
   store.set('opt', JSON.stringify(opt));
 };
-let babyProof = () => {};
+let knownRules = () => {};
 function setup(what, go, label) {
   $('setup').classList.toggle('mates', what === 'mates');
   $('sh').textContent = { bot: 'pick a bot', friend: 'play a friend', mates: 'mate in one' }[what];
@@ -3685,7 +3896,7 @@ function setup(what, go, label) {
         });
         keep('bot')(b.id);
         if (b.fish) wakeFish();
-        babyProof();
+        knownRules();
       };
       who.append(e);
     }
@@ -3706,15 +3917,15 @@ function setup(what, go, label) {
     },
   );
   tell(opt.kind);
-  babyProof = () => {
-    const no = what === 'bot' && opt.bot === 'baby';
+  knownRules = () => {
+    const no = what === 'bot' && opt.bot === 'thing';
     Object.keys(TYPES).forEach((k, i) => {
       const b = $('sType').children[i];
       b.disabled = no && ['hill', 'three'].includes(k);
       if (b.disabled && opt.kind === k) $('sType').children[0].click();
     });
   };
-  babyProof();
+  knownRules();
   seg(
     'sSide',
     [
@@ -3978,11 +4189,18 @@ $('cut').onclick = () => {
     old.append(Object.assign(document.createElement('h3'), { textContent: 'or one you played here' }));
   for (const x of rows) {
     const b = document.createElement('button'),
-      name = BOTS.find((o) => o.id === x.vs)?.name || 'friend';
+      name = BOTS.find((o) => o.id === x.vs)?.name || x.vs;
     b.className = 'row';
     b.innerHTML = `<span>${{ 1: 'beat', 0: 'lost to', 0.5: 'drew with' }[x.r]} ${name}</span><em>${x.acc ? x.acc + '%' : Math.ceil(x.n / 2) + ' moves'}</em>`;
     b.onclick = () => {
-      review(x.pgn, x.kind, x.me, { [x.me]: 'you', [other(x.me)]: name });
+      review(
+        x.pgn,
+        x.kind,
+        x.me,
+        { [x.me]: 'you', [other(x.me)]: name },
+        null,
+        x.vs === 'thing' && other(x.me),
+      );
     };
     old.append(b);
   }
@@ -4131,23 +4349,25 @@ function grade(t, i) {
     after = pct(-b.cp);
   t.loss[i] = loss;
   t.g[i] =
-    t.sac[i] && loss < 3 && after > 50 && pct(a.cp) < 97
+    t.its === m.color
       ? 'brilliant'
-      : t.won[i]
-        ? 'best'
-        : gift && loss > 12
-          ? 'missed'
-          : loss > 22
-            ? 'blunder'
-            : loss > 12
-              ? 'mistake'
-              : loss > 6
-                ? 'shaky'
-                : gift && top && !back
-                  ? 'great'
-                  : top || loss < 0.5
-                    ? 'best'
-                    : 'good';
+      : t.sac[i] && loss < 3 && after > 50 && pct(a.cp) < 97
+        ? 'brilliant'
+        : t.won[i]
+          ? 'best'
+          : gift && loss > 12
+            ? 'missed'
+            : loss > 22
+              ? 'blunder'
+              : loss > 12
+                ? 'mistake'
+                : loss > 6
+                  ? 'shaky'
+                  : gift && top && !back
+                    ? 'great'
+                    : top || loss < 0.5
+                      ? 'best'
+                      : 'good';
 }
 function totals(t) {
   t.acc = {};
@@ -4171,6 +4391,12 @@ function totals(t) {
     });
     t.acc[c] = n ? acc / w : 0;
     t.est[c] = n < 8 ? 0 : Math.round(clamp(1800 * Math.exp(-cp / w / 90), 100, 1800) / 50) * 50;
+  }
+  // it filled in its own side of the sheet
+  if (t.its) {
+    t.acc[t.its] = 100;
+    t.est[t.its] = '????';
+    t.n[t.its] = { brilliant: 50 + t.sac.filter((x, i) => x && t.h[i].color === t.its).length };
   }
 }
 
@@ -4214,6 +4440,10 @@ function record(winner) {
         : '',
     my = gen;
   lastTape = t;
+  if (foe.fish && !friend) {
+    t.its = other(me);
+    t.names[t.its] = 'not kevin';
+  }
   t.known = ev.slice();
   t.ready = listen(t, t.known, (i) => rv === t && progress(i)).then((ok) => {
     if (!ok) return;
@@ -4249,8 +4479,10 @@ function openTape(t, at) {
   if (t.acc) analysed();
   show(at ?? t.h.length, true);
 }
-function review(pgn, k, mine, names, result) {
+function review(pgn, k, mine, names, result, its) {
   const t = tape(pgn, k, mine, names, result);
+  t.its = its;
+  if (its) t.names[its] = 'not kevin';
   if (!t.h.length) throw Error('no moves');
   cut(
     () => {
@@ -4314,7 +4546,9 @@ function analysed() {
   );
   s.append(
     note(
-      'The big number is a guess at how strong that game was. It tops out at 1800, and it’s only as smart as the librarian.',
+      t.its
+        ? 'The other side was already filled in when we got here. Nobody knows who wrote it.'
+        : 'The big number is a guess at how strong that game was. It tops out at 1800, and it’s only as smart as the librarian.',
       'fine',
     ),
   );
