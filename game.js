@@ -65,7 +65,7 @@ const CUE = {
   ];
 const LATER = ['mate2', 'mate3', 'mate4', 'mate5', 'mate6'];
 const grab = (f) =>
-  fetch(f + '.mp3')
+  fetch(f + '.mp3?v=4')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
 const raw = Object.fromEntries(FILES.filter((f) => !LATER.includes(f)).map((f) => [f, grab(f)]));
@@ -289,26 +289,11 @@ function grv(now) {
   }
 }
 let avg = 0;
-const WORD = { n: 0.356, b: 0.4, q: 0.26, r: 1.6 };
-// nine takes of "mate" in one file: start, end, and where the word itself lands
-const TAKES = [
-  [0.16, 1.08, 0.82],
-  [2.06, 3.04, 2.58],
-  [3.56, 4.26, 3.74],
-  [4.78, 5.58, 4.96],
-  [5.84, 6.7, 6.16],
-  [7.58, 8.46, 7.8],
-  [9.02, 9.84, 9.24],
-  [11.52, 12.24, 11.56],
-  [13.74, 15.44, 15.2],
-];
-let take = (Math.random() * 9) | 0;
+const WORD = { n: 0.356, b: 0.4, q: 0.26, r: 1.6, m: 2.44 };
 function voice(p, L, vol = 1.25) {
   const b = buf['v' + p];
   if (!ac || !b) return;
-  const [from, to, hit] =
-      p === 'm' ? TAKES[(take = (take + 1 + ((Math.random() * 7) | 0)) % 9)] : [0, b.duration, WORD[p]],
-    lead = hit - from,
+  const lead = WORD[p],
     s = ac.createBufferSource(),
     g = ac.createGain(),
     now = ac.currentTime,
@@ -318,15 +303,17 @@ function voice(p, L, vol = 1.25) {
   s.buffer = b;
   g.gain.value = vol;
   s.connect(g).connect(out);
-  s.start(at, from + skip, Math.max(0.05, to - from - skip));
+  s.start(at, skip);
   const d = mus.gain;
   d.cancelScheduledValues(now);
   d.setValueAtTime(1, at);
   d.linearRampToValueAtTime(0.6, at + 0.08);
-  d.setValueAtTime(0.6, Math.max(at + 0.1, t + lead + 0.55));
+  // the checkmate line ends on the drop, so the music comes back right there
+  const back = p === 'm' ? -0.03 : 0.55;
+  d.setValueAtTime(0.6, Math.max(at + 0.1, t + lead + back));
+  d.linearRampToValueAtTime(p === 'm' ? 0.85 : 1, Math.max(at + 0.13, t + lead + back + 0.05));
   d.linearRampToValueAtTime(1, Math.max(at + 0.2, t + lead + 1));
   shout = s;
-  return lead;
 }
 let shout = null;
 let mus;
@@ -2557,7 +2544,7 @@ function edit(o) {
     prep3(E);
     track(cue, L);
     if (o.mate && o.words === WINS.mate) E.say = 'm';
-    if (E.say) E.lead = voice(E.say, L);
+    if (E.say) voice(E.say, L);
     say('');
     body.add('edit');
     last = performance.now();
@@ -2601,13 +2588,13 @@ function build(e) {
     t = e.t - e.L,
     quiet = e.lv > 1 && t > -e.beat / 2,
     S = N < 5;
+  if (e.say === 'm') {
+    const now = t < -WORD.m ? '' : t < -1.5 ? 'it’s over' : t < -0.62 ? '' : 'you got';
+    if (now !== (e.line || '')) say((e.line = now), 'lo');
+  }
   if (k !== e.bk) {
     e.bk = k;
     if (k === 1 && e.lv > 1) body.add('cine');
-    if (e.say === 'm' && !e.sd && e.t > e.L - e.beat * 1.05) {
-      e.sd = 3;
-      say(e.words[0], 'lo');
-    }
     if (e.sac === 'r' && !e.sd && e.t > e.L - 1.5) {
       e.sd = 1;
       say('he sacrifices', 'lo');
@@ -2736,7 +2723,7 @@ function runEdit(dt) {
   if (b !== e.k) {
     e.k = b;
     if (e.mate) {
-      // with the voice, "mate" lands on the drop, so "check" comes just before it
+      // the voice says "mate" on the drop
       if (e.say === 'm') {
         if (b === 0) say(w[1], 'r');
         else if (b === 3) say('');
@@ -3207,7 +3194,6 @@ function skipBuild() {
     shout?.stop();
   } catch {}
   track(e.cue, 0.1);
-  if (e.say === 'm') say(e.words[0], 'lo');
   if (e.say) voice(e.say, 0.1);
 }
 
