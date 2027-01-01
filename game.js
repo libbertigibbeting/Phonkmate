@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=13';
-import { face } from './faces.js?v=13';
-import { PIECES, NANNY } from './pieces.js?v=13';
+import { BOTS } from './bots.js?v=14';
+import { face } from './faces.js?v=14';
+import { PIECES, NANNY } from './pieces.js?v=14';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1813,7 +1813,7 @@ function person(c) {
   if (rv) return { name: rv.names[c], sub: '', pic: c + 'p' };
   if (rush) return { name: c === me ? 'you' : side(c), sub: c === me ? side(c) : '', pic: c + 'k' };
   if (c === me) return { name: 'you', sub: side(c), pic: c + 'k' };
-  if (net?.on) return { name: 'friend', sub: side(c), pic: c + 'k' };
+  if (net?.on) return { name: nameOf(net.code, net.name), sub: side(c), pic: c + 'k' };
   return { name: foe.name, sub: foe.shown || foe.rating, pic: 'fc', colour: foe.colour };
 }
 const faces = () => {
@@ -3869,11 +3869,11 @@ function enter(title) {
   $('tape').hidden = $('deck').hidden = !rv;
   $('info').hidden = $('moves').hidden = $('keys').hidden = !!rv;
   $('list').hidden = true;
-  for (const k of ['setup', 'paste', 'nums', 'sett', 'net']) $(k).hidden = true;
+  for (const k of ['setup', 'paste', 'nums', 'sett', 'net', 'book']) $(k).hidden = true;
   $('giveup').hidden = run?.type === 'daily';
   unsure();
   cur = me === 'w' ? 'e2' : 'e7';
-  if (!history.state?.game) history.pushState({ game: 1 }, '', net?.code ? location.href : site());
+  if (!history.state?.game) history.pushState({ game: 1 }, '', site());
   sync();
   hud();
   backdrop();
@@ -5008,7 +5008,7 @@ function numbers() {
     note(tile(best, 'best puzzle streak') + tile(saved('days', { n: 0 }).n, 'daily mates in a row'), 'tot'),
   );
   sheet('nums');
-  const c = $('rw');
+  const c = $('rName');
   if (!c) return;
   const w = (c.width = c.clientWidth * 2),
     h = (c.height = c.clientHeight * 2),
@@ -5417,34 +5417,197 @@ function pane(t, b, f) {
   $('nb').hidden = !b;
   $('nb').textContent = b || '';
   $('nb').onclick = f || null;
+  $('nl').hidden = true;
 }
-const newPeer = (id) => {
-  const o = window.PHONK_PEER || {};
-  return id ? new Peer(id, o) : new Peer(o);
+// everybody has a code. type somebody's code and their phone rings
+const ABC = 'bcdfghjkmnpqrstvwxyz23456789',
+  tidy = (v) =>
+    [...String(v).toLowerCase()]
+      .filter((c) => ABC.includes(c))
+      .join('')
+      .slice(0, 6),
+  caps = (c) => c.toUpperCase(),
+  nick = (v) =>
+    String(v ?? '')
+      .replace(/[^\p{L}\p{N} _.-]/gu, '')
+      .trim()
+      .slice(0, 14);
+const mine = (() => {
+  let c = store.get('code');
+  if (!c || tidy(c) !== c || c.length !== 6) {
+    c = Array.from(crypto.getRandomValues(new Uint8Array(6)), (v) => ABC[v % ABC.length]).join('');
+    store.set('code', c);
+  }
+  return c;
+})();
+const pals = () => {
+  const l = saved('pals', []);
+  return Array.isArray(l) ? l.filter((p) => p && tidy(p.code) === p.code) : [];
 };
+const nameOf = (c, n) => n || (c ? '' : 'friend') || pals().find((p) => p.code === c)?.name || caps(c);
+function befriend(code, name) {
+  const l = pals(),
+    was = l.find((p) => p.code === code);
+  store.set(
+    'pals',
+    JSON.stringify([{ code, name: name || was?.name || '' }, ...l.filter((p) => p !== was)].slice(0, 12)),
+  );
+}
+const unfriend = (code) => store.set('pals', JSON.stringify(pals().filter((p) => p.code !== code)));
+
+let hq = null,
+  signal = 'off',
+  bumps = 0,
+  ringing = null;
+const nope = {};
+const LINE = {
+  off: 'not connected',
+  wait: 'connecting',
+  on: 'you’re on. friends can call you while this page is open',
+  tab: 'phonkmate is already open in another tab. use that one',
+  dead: 'can’t connect. check your internet',
+};
+function lamp(v) {
+  signal = v;
+  $('cs').textContent = LINE[v];
+  $('cs').classList.toggle('lit', v === 'on');
+  for (const f of waiting.splice(0)) v === 'wait' ? waiting.push(f) : f(v === 'on');
+}
+const waiting = [];
+function online() {
+  if (signal === 'on' && hq?.open) return Promise.resolve(true);
+  if (signal !== 'wait') plug();
+  return new Promise((y) => waiting.push(y));
+}
+async function plug() {
+  lamp('wait');
+  try {
+    await lib();
+  } catch {
+    lamp('dead');
+    return;
+  }
+  if (hq && !hq.destroyed) hq.destroy();
+  const p = (hq = new Peer('phonkmate-' + mine, window.PHONK_PEER || {})),
+    ours = () => hq === p;
+  p.on('open', () => {
+    if (!ours()) return;
+    bumps = 0;
+    store.set('calls', '1');
+    lamp('on');
+  });
+  p.on('connection', (c) => ours() && incoming(c));
+  p.on('disconnected', () => {
+    if (!ours() || p.destroyed || signal === 'tab' || signal === 'dead') return;
+    lamp('wait');
+    setTimeout(() => ours() && !p.destroyed && p.disconnected && p.reconnect(), 1500);
+  });
+  p.on('error', (e) => {
+    if (!ours()) return;
+    if (e.type === 'peer-unavailable') {
+      if (!net || net.host) return;
+      if (net.on) retry();
+      else missed(`${nameOf(net.code)} isn’t on right now. they need phonkmate open.`);
+      return;
+    }
+    if (e.type === 'webrtc') return;
+    // a refresh can leave the old line open for a few seconds
+    if (++bumps < 7)
+      setTimeout(
+        () => ours() && !(p.open && !p.disconnected) && plug(),
+        e.type === 'unavailable-id' ? 2500 : 1500 * bumps,
+      );
+    else {
+      bumps = 0;
+      lamp(e.type === 'unavailable-id' ? 'tab' : 'dead');
+    }
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && hq && !hq.destroyed && hq.disconnected) hq.reconnect();
+});
+
+function missed(t) {
+  const { code, ask, link } = net;
+  if (link) {
+    drop_();
+    pane(t, 'try again', () => join(link));
+    return;
+  }
+  drop_();
+  pane(t, 'try again', () => call(code, ask));
+  $('nl').hidden = false;
+}
+const askFor = () => ({
+  kind: opt.kind,
+  clock: clockOf(opt.clock),
+  fen: firstFen(opt.kind),
+  color: opt.side === 'r' ? rnd(['w', 'b']) : opt.side,
+});
+async function call(code, ask) {
+  audioOn();
+  hush_();
+  const k = (net = { peer: null, conn: null, q: [], tries: 0, code, ask, back: !ask });
+  const cancel = () => {
+    if (net === k) leave();
+    shut($('net'));
+  };
+  pane(ask ? `calling ${nameOf(code)}` : 'getting you back in', 'cancel', cancel);
+  const ok = await online();
+  if (net !== k) return;
+  if (!ok) {
+    missed(LINE[signal]);
+    return;
+  }
+  k.go = () => {
+    if (net !== k || !hq || hq.destroyed) return;
+    if (!hq.open || hq.disconnected) {
+      retry();
+      return;
+    }
+    wire(
+      hq.connect('phonkmate-' + code, {
+        reliable: true,
+        metadata: { tab, code: mine, name: nick(store.get('name')), ask, back: k.back },
+      }),
+    );
+  };
+  k.go();
+  setTimeout(() => {
+    if (net !== k || k.on || k.conn?.open) return;
+    missed('can’t get through. one of your networks is probably blocking it, try mobile data.');
+  }, 20000);
+}
+// the older way, for when codes won't work: a link that's good for one game
+const ALL = 'abcdefghjkmnpqrstuvwxyz23456789';
+function keepUp(p, k) {
+  p.on('disconnected', () => {
+    if (net === k && !p.destroyed) setTimeout(() => net === k && !p.destroyed && p.reconnect(), 1500);
+  });
+}
 async function host() {
   audioOn();
+  hush_();
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => ALL[v % ALL.length]).join(''),
+    { color, ...game_ } = askFor(),
+    k = (net = { game: game_, host: true, conn: null, color, q: [] }),
+    again = () => {
+      if (net === k) leave();
+      host();
+    };
   pane('getting a link');
   try {
     await lib();
   } catch {
-    pane('couldn’t load the connection script. check your internet.', 'try again', host);
+    if (net === k) pane(LINE.dead, 'try again', again);
     return;
   }
-  const A = 'abcdefghjkmnpqrstuvwxyz23456789',
-    code = Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => A[v % A.length]).join(''),
-    p = newPeer('phonkmate-' + code),
-    me_ = (net = {
-      game: { kind: opt.kind, clock: clockOf(opt.clock), fen: firstFen(opt.kind) },
-      host: true,
-      peer: p,
-      conn: null,
-      color: opt.side === 'r' ? rnd(['w', 'b']) : opt.side,
-      q: [],
-    });
+  if (net !== k) return;
+  const p = (k.peer = new Peer('phonkmate-' + code, window.PHONK_PEER || {}));
+  keepUp(p, k);
   p.on('open', () => {
-    if (net !== me_ || net.on) return;
-    const u = location.href.split('#')[0] + '#' + code;
+    if (net !== k || k.on) return;
+    const u = site() + '#' + code;
     pane('send this to one friend and keep this page open: ' + u, 'send link', async () => {
       try {
         if (navigator.share && matchMedia('(pointer:coarse)').matches)
@@ -5457,91 +5620,162 @@ async function host() {
     });
   });
   p.on('connection', (c) => {
-    const old = net === me_ && net.conn;
-    if (net !== me_ || (old?.open && c.metadata?.tab !== net.guest)) {
-      c.on('open', () => {
-        c.send({ t: 'full' });
-        setTimeout(() => c.close(), 400);
-      });
+    const old = k.conn;
+    if (net !== k || (old?.open && c.metadata?.tab !== k.guest)) {
+      refuse(c, 'busy');
       return;
     }
-    net.guest = c.metadata?.tab;
+    k.guest = c.metadata?.tab;
     wire(c);
     if (old && old !== c) old.close();
   });
-  p.on(
-    'disconnected',
-    () =>
-      net === me_ &&
-      !p.destroyed &&
-      setTimeout(() => {
-        try {
-          p.reconnect();
-        } catch {}
-      }, 1500),
-  );
   p.on('error', (e) => {
-    if (net === me_ && !net.on)
-      pane('couldn’t make a link (' + e.type + ').', 'try again', () => {
-        leave();
-        host();
-      });
+    if (net === k && !k.on) pane(`couldn’t make a link (${e.type}).`, 'try again', again);
   });
 }
-async function join(code) {
+async function join(link) {
   audioOn();
+  hush_();
+  const k = (net = { conn: null, q: [], tries: 0, link }),
+    again = () => {
+      if (net === k) leave();
+      join(link);
+    };
   pane('connecting');
   try {
     await lib();
   } catch {
-    pane('couldn’t load the connection script. check your internet.', 'try again', () => join(code));
+    if (net === k) pane(LINE.dead, 'try again', again);
     return;
   }
-  const p = newPeer(),
-    me_ = (net = { peer: p, conn: null, q: [], tries: 0, code });
-  const go = () => {
-    if (net !== me_ || p.destroyed) return;
-    wire(p.connect('phonkmate-' + code, { reliable: true, metadata: { tab } }));
+  if (net !== k) return;
+  const p = (k.peer = new Peer(window.PHONK_PEER || {}));
+  keepUp(p, k);
+  k.go = () => {
+    if (net !== k || p.destroyed) return;
+    if (p.disconnected) retry();
+    else wire(p.connect('phonkmate-' + link, { reliable: true, metadata: { tab } }));
   };
-  net.go = go;
-  p.on('open', () => net === me_ && !net.conn && go());
-  setTimeout(() => {
-    if (net === me_ && !net.on)
-      pane(
-        'still trying. if nothing happens, your networks are blocking each other. try one of you on mobile data.',
-        'try again',
-        () => {
-          leave();
-          join(code);
-        },
-      );
-  }, 15000);
-  p.on(
-    'disconnected',
-    () =>
-      net === me_ &&
-      !p.destroyed &&
-      setTimeout(() => {
-        try {
-          p.reconnect();
-        } catch {}
-      }, 1500),
-  );
+  p.on('open', () => net === k && !k.conn && k.go());
   p.on('error', (e) => {
-    if (net !== me_) return;
-    if (net.on) retry();
+    if (net !== k) return;
+    if (k.on) retry();
     else
       pane(
         e.type === 'peer-unavailable'
           ? 'that game isn’t open anymore. ask for a new link.'
-          : 'couldn’t connect (' + e.type + ').',
+          : `couldn’t connect (${e.type}).`,
         'try again',
-        () => {
-          leave();
-          join(code);
-        },
+        again,
       );
   });
+  setTimeout(() => {
+    if (net === k && !k.on)
+      pane(
+        'still trying. one of your networks is probably blocking it, try mobile data.',
+        'try again',
+        again,
+      );
+  }, 15000);
+}
+const oneLink = () => {
+  for (const q of ['book', 'net']) shut($(q));
+  $('nh').textContent = 'one-time link';
+  setup('friend', host, 'get a link');
+};
+function refuse(c, t) {
+  const bye = () => {
+    c.send({ t });
+    setTimeout(() => c.close(), 500);
+  };
+  if (c.open) bye();
+  else c.on('open', bye);
+}
+function incoming(c) {
+  const m = c.metadata || {},
+    code = tidy(m.code);
+  if (code.length !== 6 || code === mine) {
+    c.close();
+    return;
+  }
+  // same person, same game, their phone just dropped for a bit
+  if (m.back) {
+    if (net?.host && net.on && net.guest === m.tab && net.code === code) {
+      const old = net.conn;
+      wire(c);
+      if (old && old !== c) old.close();
+    } else refuse(c, 'bye');
+    return;
+  }
+  // both of us called at the same time
+  if (net && !net.on && !net.host && net.code === code) {
+    if (mine < code) answerCall(c, m);
+    return;
+  }
+  if (net || ringing || rec) refuse(c, 'busy');
+  else if ((nope[code] || 0) > 1) refuse(c, 'no');
+  else ring(c, m, code);
+}
+function ring(c, m, code) {
+  const a = fair(m.ask || {}),
+    who = nameOf(code, nick(m.name)),
+    bits = [a.clock ? `${a.clock.mins}+${a.clock.inc}` : 'no clock', TYPES[a.kind]?.name || 'normal'];
+  ringing = c;
+  $('rName').textContent = who;
+  $('rWhat').textContent =
+    `wants to play. ${bits.join(', ')}, you’re ${m.ask?.color === 'w' ? 'black' : 'white'}`;
+  $('ring').hidden = false;
+  const buzz = () => {
+    sfx('check', 0.7);
+    setTimeout(() => ringing === c && sfx('check', 0.7, 1.25), 170);
+  };
+  buzz();
+  const t = setInterval(buzz, 2600),
+    stop = () => {
+      clearInterval(t);
+      clearTimeout(late);
+      if (ringing !== c) return false;
+      ringing = null;
+      $('ring').hidden = true;
+      return true;
+    },
+    late = setTimeout(() => stop() && refuse(c, 'no'), 45000);
+  ringing.stop = stop;
+  c.on('close', stop);
+  $('ry').onclick = () => {
+    audioOn();
+    if (stop()) answerCall(c, m);
+  };
+  $('rn').onclick = () => {
+    if (!stop()) return;
+    nope[code] = (nope[code] || 0) + 1;
+    refuse(c, 'no');
+  };
+}
+const hush_ = () => {
+  const c = ringing;
+  if (c?.stop()) refuse(c, 'busy');
+};
+function answerCall(c, m) {
+  const old = net;
+  const { kind: k, clock: t, fen } = fair(m.ask || {});
+  net = {
+    game: { kind: TYPES[k] ? k : 'normal', clock: t, fen },
+    host: true,
+    conn: null,
+    code: tidy(m.code),
+    name: nick(m.name),
+    color: m.ask?.color === 'w' ? 'b' : 'w',
+    guest: m.tab,
+    q: [],
+  };
+  try {
+    new Chess(fen || undefined);
+  } catch {
+    net.game.fen = firstFen(net.game.kind);
+  }
+  old?.conn?.close();
+  wire(c);
 }
 function retry() {
   const k = net;
@@ -5558,22 +5792,33 @@ function retry() {
 function wire(c) {
   const k = net;
   k.conn = c;
-  c.on('open', () => {
+  const opened = () => {
     if (net !== k || k.conn !== c) return;
     k.seen = Date.now();
     k.tries = 0;
     if (k.host) {
       const keep = k.on && !over && game.history().length;
-      c.send({ t: 'start', color: other(k.color), ...k.game, ...(keep && { pgn: game.pgn(), left }) });
+      c.send({
+        t: 'start',
+        name: nick(store.get('name')),
+        color: other(k.color),
+        ...k.game,
+        ...(keep && { pgn: game.pgn(), left }),
+      });
       if (!k.on || over) start(k.color, k.game);
       else hud();
-    }
-  });
+    } else if (!k.on && !k.back && k.code)
+      pane(`${nameOf(k.code)}’s phone is ringing`, 'cancel', $('nb').onclick);
+  };
+  if (c.open) opened();
+  else c.on('open', opened);
   c.on('data', (m) => {
     if (net !== k || k.conn !== c || !m || typeof m !== 'object') return;
     k.seen = Date.now();
-    if (m.t === 'start' && !k.host) start(m.color === 'b' ? 'b' : 'w', fair(m));
-    else if (m.t === 'm' && k.on) {
+    if (m.t === 'start' && !k.host) {
+      if (m.name) k.name = nick(m.name);
+      start(m.color === 'b' ? 'b' : 'w', fair(m));
+    } else if (m.t === 'm' && k.on) {
       k.q.push(m);
       pump();
     } else if (m.t === 'draw' && k.on && !over) {
@@ -5593,28 +5838,27 @@ function wire(c) {
       k.theirs = true;
       if (over && !k.mine) $('again').textContent = 'rematch? they’re in';
       both();
-    } else if (m.t === 'bye') {
+    } else if (m.t === 'bye' && !k.on) missed('that game is over.');
+    else if (m.t === 'bye') {
       drop_();
       if (!over) finish('they left', '');
       $('again').textContent = 'play a bot';
-    } else if (m.t === 'full') {
-      leave();
-      pane('someone’s already playing on that link.');
-    }
+    } else if (m.t === 'no' && !k.on) missed(`${nameOf(k.code)} said no, or didn’t pick up.`);
+    else if (m.t === 'busy' && !k.on) missed(`${nameOf(k.code)} is in a game right now.`);
   });
   c.on('close', () => {
     if (net !== k || k.conn !== c) return;
     if (k.on) {
       hud();
       retry();
-    }
+    } else if (!k.host) missed('the call dropped.');
   });
 }
 setInterval(() => {
   const k = net;
   if (!k?.conn?.open) return;
   k.conn.send({ t: 'hi' });
-  if (Date.now() - k.seen > 20000) k.conn.close();
+  if (k.on && Date.now() - k.seen > 20000) k.conn.close();
 }, 4000);
 const fair = (m) => {
   const n = (x, top) => clamp(Number(x) || 0, 0, top),
@@ -5631,7 +5875,10 @@ async function start(color, o) {
   const k = net;
   while (rec) await wait(300);
   if (net !== k) return;
-  k.on = true;
+  if (E) endEdit(true);
+  k.on = k.back = true;
+  if (k.code) befriend(k.code, k.name);
+  if (!k.host) put_('call', k.code || k.link);
   k.mine = k.theirs = false;
   k.draw = k.asked = null;
   k.q = [];
@@ -5663,17 +5910,23 @@ function both() {
   k.conn.send({ t: 'start', color: other(k.color), ...k.game });
   start(k.color, k.game);
 }
+// which game to walk back into after a refresh
+function put_(k, v) {
+  try {
+    if (v) sessionStorage.setItem('phonkmate.' + k, v);
+    else sessionStorage.removeItem('phonkmate.' + k);
+  } catch {}
+}
 function drop_() {
   const k = net;
   net = null;
-  if (k) {
-    clearTimeout(k.wait);
-    setTimeout(() => {
-      try {
-        k.peer.destroy();
-      } catch {}
-    }, 400);
-  }
+  put_('call');
+  if (!k) return;
+  clearTimeout(k.wait);
+  setTimeout(() => {
+    k.conn?.close();
+    k.peer?.destroy();
+  }, 400);
 }
 function leave() {
   if (net?.conn?.open) net.conn.send({ t: 'bye' });
@@ -5681,12 +5934,96 @@ function leave() {
 }
 addEventListener('pagehide', () => {
   if (net?.host && net.conn?.open) net.conn.send({ t: 'bye' });
+  hq?.destroy();
 });
+addEventListener('pageshow', (e) => e.persisted && store.get('calls') && plug());
 if (window.RTCPeerConnection) {
-  $('friend').onclick = () => setup('friend', host, 'get a link');
+  $('friend').onclick = () => phonebook();
+  if (store.get('calls')) addEventListener('load', () => setTimeout(() => signal === 'off' && plug(), 1200));
 } else $('friend').disabled = true;
+function phonebook() {
+  audioOn();
+  if (signal !== 'on' && signal !== 'wait') plug();
+  $('mine').textContent = caps(mine);
+  $('dn').value = nick(store.get('name'));
+  $('dc').value = $('de').textContent = '';
+  const box = $('pals'),
+    l = pals();
+  box.textContent = '';
+  $('ph').hidden = !l.length;
+  for (const p of l) {
+    const row = document.createElement('div'),
+      b = document.createElement('button'),
+      n = document.createElement('b'),
+      c = document.createElement('em'),
+      x = document.createElement('button');
+    n.textContent = p.name || caps(p.code);
+    c.textContent = p.name ? caps(p.code) : '';
+    b.append(n, c);
+    b.onclick = () => dial(p.code);
+    x.textContent = 'remove';
+    x.onclick = () => {
+      unfriend(p.code);
+      row.remove();
+      $('ph').hidden = !box.children.length;
+    };
+    row.append(b, x);
+    box.append(row);
+  }
+  sheet('book');
+}
+function dial(code) {
+  $('nh').textContent = 'play a friend';
+  shut($('book'));
+  setup('friend', () => call(code, askFor()), 'call ' + nameOf(code));
+}
+$('ol').onclick = $('nl').onclick = () => {
+  if (net && !net.on) leave();
+  oneLink();
+};
+$('dial').onsubmit = (e) => {
+  e.preventDefault();
+  const c = tidy($('dc').value);
+  $('de').textContent =
+    c.length !== 6 ? 'codes are 6 letters and numbers' : c === mine ? 'that’s your own code' : '';
+  if ($('de').textContent) return;
+  $('dc').blur();
+  dial(c);
+};
+$('dc').oninput = () => {
+  const v = caps(tidy($('dc').value));
+  if (v !== $('dc').value) $('dc').value = v;
+  $('de').textContent = '';
+};
+$('dn').onchange = () => store.set('name', ($('dn').value = nick($('dn').value)));
+const flash = (b, t) => {
+  const was = b.dataset.t || (b.dataset.t = b.textContent);
+  b.textContent = t;
+  setTimeout(() => (b.textContent = was), 1200);
+};
+$('cc').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(caps(mine));
+    flash($('cc'), 'copied');
+  } catch {
+    flash($('cc'), 'can’t copy');
+  }
+};
+$('cl').onclick = async () => {
+  const u = site() + '#' + mine;
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches)
+      await navigator.share({ text: `play me, my code is ${caps(mine)}: ${u}` });
+    else {
+      await navigator.clipboard.writeText(u);
+      flash($('cl'), 'copied');
+    }
+  } catch {}
+};
 $('nx').onclick = () => {
   if (location.hash) history.replaceState(null, '', site());
+  $('nh').textContent = 'play a friend';
+  if (net && !net.on) leave();
   toMenu();
 };
 
@@ -5970,9 +6307,24 @@ const load2 = () =>
   if (mates.length) front();
   else $('rInfo').textContent = $('dInfo').textContent = 'boards didn’t load';
   backdrop();
-  const inv = location.hash.match(/^#([a-z2-9]{7})$/),
+  const inv = location.hash.match(/^#([a-z2-9]{6})$/i),
     dare = location.hash.match(/^#c-([a-z0-9]{1,8})-(\d{1,3})(?:-(60|180))?(?:-(m2|fork|pin|win|mix))?$/);
-  if (inv && window.RTCPeerConnection) pane('your friend is waiting.', 'join', () => join(inv[1]));
+  let was = '';
+  try {
+    was = sessionStorage.getItem('phonkmate.call') || '';
+  } catch {}
+  const once = /^[a-z2-9]{7}$/;
+  if (window.RTCPeerConnection) {
+    if (once.test(was)) pane('you were in a game.', 'get back in', () => join(was));
+    else if (once.test(location.hash.slice(1))) {
+      const l = location.hash.slice(1);
+      pane('your friend is waiting.', 'join', () => join(l));
+    } else if (was.length === 6) pane(`you were playing ${nameOf(was)}.`, 'get back in', () => call(was));
+    else if (inv && tidy(inv[1]) !== mine && tidy(inv[1]).length === 6) {
+      history.replaceState(null, '', site());
+      dial(tidy(inv[1]));
+    }
+  }
   if (!dare || !mates.length) return;
   const [, seed, n, secs, set = 'm1'] = dare;
   $('nh').textContent = 'beat this';

@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
   </head>
   <body>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
@@ -37,7 +37,7 @@
       <div class="tiles">
         <button id="rush" disabled><img src="wq.svg" alt="" /><b>puzzles</b><em id="rInfo">loading</em></button>
         <button id="bots"><i class="fc" aria-hidden="true"></i><b>play a bot</b><em>they talk back</em></button>
-        <button id="friend"><img src="wk.svg" alt="" /><b>play a friend</b><em>send them a link</em></button>
+        <button id="friend"><img src="wk.svg" alt="" /><b>play a friend</b><em>call their code</em></button>
         <button id="cut"><img src="wb.svg" alt="" /><b>your games</b><em>review it, make edits</em></button>
       </div>
       <button id="cont" class="row" hidden></button>
@@ -83,6 +83,10 @@
     <div id="stage" aria-hidden="true"><canvas id="cv"></canvas><div id="cap"></div></div>
 
     <canvas id="wipe" aria-hidden="true" hidden></canvas>
+    <div id="ring" role="alertdialog" aria-labelledby="rName" aria-describedby="rWhat" hidden>
+      <div><b id="rName"></b><span id="rWhat"></span></div>
+      <button id="ry">play</button><button id="rn">no</button>
+    </div>
     <div id="vs" role="status" hidden></div>
     <div id="gaze" aria-hidden="true" hidden></div>
 
@@ -118,11 +122,33 @@
       </div>
     </section>
 
+    <section class="sheet" id="book" role="dialog" aria-label="Play a friend" hidden>
+      <div class="card">
+        <header><h2>play a friend</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <h3>your code</h3>
+        <div id="mine"></div>
+        <p class="fine" id="cs" role="status"></p>
+        <div class="two"><button id="cc">copy code</button><button id="cl">send link</button></div>
+        <h3>call someone</h3>
+        <form id="dial">
+          <input id="dc" aria-label="Your friend’s code" placeholder="THEIR CODE" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
+          <button class="big">call</button>
+        </form>
+        <p id="de" role="alert"></p>
+        <h3 id="ph">played before</h3>
+        <div id="pals"></div>
+        <h3>your name</h3>
+        <input id="dn" aria-label="Your name" placeholder="what friends see" maxlength="14" autocomplete="off" spellcheck="false" />
+        <button class="alt" id="ol">codes not working? use a one-time link</button>
+      </div>
+    </section>
+
     <section class="sheet" id="net" role="dialog" aria-label="Play a friend" hidden>
       <div class="card">
         <header><h2 id="nh">play a friend</h2><button class="ico x" id="nx" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
         <p id="np" role="status"></p>
         <button class="big" id="nb" hidden></button>
+        <button class="alt" id="nl" hidden>use a one-time link instead</button>
       </div>
     </section>
 
@@ -183,6 +209,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=13"></script>
+    <script type="module" src="game.js?v=14"></script>
   </body>
 </html>
