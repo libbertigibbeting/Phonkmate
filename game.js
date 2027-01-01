@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=11';
-import { face } from './faces.js?v=11';
-import { PIECES, NANNY } from './pieces.js?v=11';
+import { BOTS } from './bots.js?v=12';
+import { face } from './faces.js?v=12';
+import { PIECES, NANNY } from './pieces.js?v=12';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -2012,7 +2012,7 @@ function chirp(s, k, { odds = 1, now, line: said_ } = {}) {
     );
   if (!calm)
     pcs[s].animate(
-      [{ scale: 1 }, { scale: '1.16 .8' }, { scale: '.9 1.18' }, { scale: '1.06 .95' }, { scale: 1 }],
+      ['1', '1.16, .8', '.9, 1.18', '1.06, .95', '1'].map((k) => ({ transform: tr(s) + ` scale(${k})` })),
       { duration: 380 },
     );
   setTimeout(
@@ -2803,14 +2803,23 @@ function burn(s) {
   if (!e) return;
   delete pcs[s];
   const m = el('scorch', s);
-  m.style.rotate = (hash(s) % 40) - 20 + 'deg';
+  m.style.transform = `${tr(s)} rotate(${(hash(s) % 40) - 20}deg)`;
   bd.prepend(m);
   sfx('take', 0.22, 0.5 + Math.random() * 0.25);
   e.animate(
     [
-      { filter: 'brightness(1)', opacity: 1, scale: 1 },
-      { filter: 'brightness(0) drop-shadow(0 0 6px #ff2a33)', opacity: 1, scale: 1.08, offset: 0.25 },
-      { filter: 'brightness(0) blur(1px)', opacity: 0, scale: '1.3 .1', translate: '0 30%' },
+      { filter: 'brightness(1)', opacity: 1, transform: tr(s) },
+      {
+        filter: 'brightness(0) drop-shadow(0 0 6px #ff2a33)',
+        opacity: 1,
+        transform: tr(s) + ' scale(1.08)',
+        offset: 0.25,
+      },
+      {
+        filter: 'brightness(0) blur(1px)',
+        opacity: 0,
+        transform: tr(s) + ' translateY(30%) scale(1.3, 0.1)',
+      },
     ],
     { duration: 420, fill: 'forwards' },
   )
@@ -3734,12 +3743,16 @@ bd.addEventListener('pointerdown', (e) => {
 bd.addEventListener('pointermove', (e) => {
   if (!dn?.p) return;
   if (!dn.mv && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 6) return;
+  if (!dn.mv) for (const a of dn.p.getAnimations()) a.cancel();
   dn.mv = true;
   sel = sel || dn.s;
+  // dead centre under the finger
   const r = bd.getBoundingClientRect(),
-    z = r.width / 8;
+    k = bd.offsetWidth / r.width,
+    z = bd.offsetWidth / 8,
+    big = e.pointerType === 'mouse' ? 1.12 : 1.4;
   dn.p.classList.add('drag');
-  dn.p.style.transform = `translate(${e.clientX - r.left - z / 2}px,${e.clientY - r.top - z / 2}px)`;
+  dn.p.style.transform = `translate(${(e.clientX - r.left) * k - z / 2}px,${(e.clientY - r.top) * k - z / 2}px) scale(${big})`;
 });
 const drop = (e) => {
   const d = dn;
@@ -5239,10 +5252,10 @@ function tearOff(e) {
       () => f.remove(),
       () => {},
     );
-    pcs[e.mv.to]?.animate([{ scale: 1.5 }, { scale: 0.92 }, { scale: 1 }], {
-      duration: 320,
-      easing: 'ease-out',
-    });
+    pcs[e.mv.to]?.animate(
+      [1.5, 0.92, 1].map((k) => ({ transform: tr(e.mv.to) + ` scale(${k})` })),
+      { duration: 320, easing: 'ease-out' },
+    );
   }, late);
 }
 

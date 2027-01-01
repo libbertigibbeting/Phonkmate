@@ -427,15 +427,6 @@ svg {
 .pc.drag {
   transition: none;
   z-index: 5;
-  background-size: 165%;
-  background-position: center 85%;
-  overflow: visible;
-}
-@media (hover: hover) {
-  .pc.drag {
-    background-size: 112%;
-    background-position: center;
-  }
 }
 .hl {
   background: #ffd028;
@@ -1674,16 +1665,14 @@ body:not(.loud) #home .day b {
   animation: turn 0.28s ease-out;
 }
 .pc.up {
-  scale: 1.13;
-  translate: 0 -5%;
+  background-size: 104%;
   filter: drop-shadow(0 0.5vmin 0 #0007);
   z-index: 4;
 }
 .pc {
   transition:
     transform 0.15s ease-out,
-    scale 0.12s,
-    translate 0.12s;
+    background-size 0.12s;
 }
 .pc.drag {
   transition: none;
