@@ -4558,7 +4558,7 @@ const load2 = () =>
   });
 (async () => {
   front();
-  mates = await fetch('mates.json')
+  mates = await fetch('mates.json?v=2')
     .then((r) => r.json())
     .catch(() => []);
   $('daily').disabled = !mates.length;
