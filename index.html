@@ -15,7 +15,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
-    <link rel="stylesheet" href="style.css?v=14" />
+    <style id="men"></style>
+    <link rel="stylesheet" href="style.css?v=16" />
   </head>
   <body>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
@@ -35,10 +36,10 @@
         <span><b>daily mate</b><em id="dInfo">3 boards, same for everyone</em></span>
       </button>
       <div class="tiles">
-        <button id="rush" disabled><img src="wq.svg" alt="" /><b>puzzles</b><em id="rInfo">loading</em></button>
+        <button id="rush" disabled><img src="wq.svg" data-k="wq" alt="" /><b>puzzles</b><em id="rInfo">loading</em></button>
         <button id="bots"><i class="fc" aria-hidden="true"></i><b>play a bot</b><em>they talk back</em></button>
-        <button id="friend"><img src="wk.svg" alt="" /><b>play a friend</b><em>call their code</em></button>
-        <button id="cut"><img src="wb.svg" alt="" /><b>your games</b><em>review it, make edits</em></button>
+        <button id="friend"><img src="wk.svg" data-k="wk" alt="" /><b>play a friend</b><em>call their code</em></button>
+        <button id="cut"><img src="wb.svg" data-k="wb" alt="" /><b>your games</b><em>review it, make edits</em></button>
       </div>
       <button id="cont" class="row" hidden></button>
       <button id="stats" class="row"><span>your stats</span><em id="sInfo"></em></button>
@@ -173,19 +174,24 @@
     <section class="sheet" id="sett" role="dialog" aria-label="Settings" hidden>
       <div class="card">
         <header><h2>settings</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <h3>theme</h3>
+        <div id="sTheme"></div>
+        <h3>board</h3>
+        <div id="sBoard"></div>
+        <h3>pieces</h3>
+        <div id="sMen"></div>
+        <h3>colour</h3>
+        <div class="seg" id="sStyle"></div>
+        <p class="fine">Get longer puzzle streaks to unlock the rest.</p>
         <h3>sound</h3>
         <div class="seg" id="sSnd"></div>
         <h3>pieces talk</h3>
         <div class="seg" id="sChat"></div>
         <h3>flashing and fast cuts</h3>
         <div class="seg" id="sCalm"></div>
-        <h3>edit style</h3>
-        <div class="seg" id="sStyle"></div>
-        <p class="fine">Get longer mate streaks to unlock the rest.</p>
         <button class="row" id="testB"><span>watch every edit</span></button>
         <p class="fine">
-          Music: sub_clair, sosin, apalonbeats, the_mountain. Pieces: Colin M.L. Burnett,
-          <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a>. Clicks: Kenney. The baby: <a href="https://github.com/nmrugg/stockfish.js">Stockfish</a>, <a href="stockfish/Copying.txt">GPL</a>.
+          Music: sub_clair, sosin, apalonbeats, the_mountain. Pieces: <a href="pieces/credits.txt">Colin M.L. Burnett and others</a>. Clicks: Kenney. The baby: <a href="https://github.com/nmrugg/stockfish.js">Stockfish</a>, <a href="stockfish/Copying.txt">GPL</a>.
         </p>
       </div>
     </section>
@@ -209,6 +215,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=14"></script>
+    <script type="module" src="game.js?v=16"></script>
   </body>
 </html>

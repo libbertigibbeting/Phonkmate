@@ -1,3 +1,33 @@
+@font-face {
+  font-family: Tape;
+  src: url(fonts/tape.woff2);
+  size-adjust: 131%;
+  font-display: swap;
+}
+@font-face {
+  font-family: Ink;
+  src: url(fonts/ink.woff2);
+  size-adjust: 82%;
+  font-display: swap;
+}
+@font-face {
+  font-family: Pixel;
+  src: url(fonts/pixel.woff2);
+  size-adjust: 90%;
+  font-display: swap;
+}
+@font-face {
+  font-family: Heat;
+  src: url(fonts/heat.woff2);
+  size-adjust: 99%;
+  font-display: swap;
+}
+@font-face {
+  font-family: Draft;
+  src: url(fonts/draft.woff2);
+  size-adjust: 99%;
+  font-display: swap;
+}
 :root {
   --lt: #d6d0c3;
   --dk: #41538f;
@@ -7,6 +37,8 @@
   --pap: #171415;
   --key: #262123;
   --red: #ff2a33;
+  --on: #0b090a;
+  --disp: Anton;
   --hue: 0deg;
   --k: 0;
   --m: 0;
@@ -72,7 +104,7 @@ p {
 }
 h2 {
   font:
-    400 28px/1.1 Anton,
+    400 28px/1.1 var(--disp),
     Impact,
     sans-serif;
 }
@@ -146,7 +178,7 @@ svg {
   color: var(--ink);
   text-shadow: 3px 3px 0 var(--red);
   font:
-    400 clamp(38px, 11.9vw, 66px) / 1 Anton,
+    400 clamp(38px, 11.9vw, 66px) / 1 var(--disp),
     Impact,
     sans-serif;
   text-transform: uppercase;
@@ -174,13 +206,13 @@ svg {
   align-items: center;
   padding: 16px;
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
   clip-path: polygon(0 3%, 34% 0, 71% 3%, 100% 0, 99% 52%, 100% 97%, 62% 100%, 27% 97%, 0.5% 100%, 1% 48%);
 }
 .day b {
   display: block;
   font:
-    400 clamp(36px, 11vw, 48px) / 1 Anton,
+    400 clamp(36px, 11vw, 48px) / 1 var(--disp),
     Impact,
     sans-serif;
 }
@@ -230,7 +262,7 @@ svg {
 .tiles b {
   position: relative;
   font:
-    400 25px/1.05 Anton,
+    400 25px/1.05 var(--disp),
     Impact,
     sans-serif;
 }
@@ -381,7 +413,7 @@ svg {
 }
 .pl.on .st {
   background: var(--ink);
-  color: #0b090a;
+  color: var(--on);
 }
 .pl.on .st.hurry {
   background: var(--red);
@@ -521,7 +553,7 @@ svg {
 }
 #msg {
   font:
-    400 clamp(22px, 6.5vw, 30px) / 1.15 Anton,
+    400 clamp(22px, 6.5vw, 30px) / 1.15 var(--disp),
     Impact,
     sans-serif;
 }
@@ -541,7 +573,7 @@ svg {
   padding: 0 12px;
   overflow: auto hidden;
   scrollbar-width: none;
-  background: #0b090acc;
+  background: color-mix(in srgb, var(--pg) 80%, transparent);
 }
 #moves:empty {
   display: none;
@@ -578,7 +610,7 @@ svg {
 }
 .keys button.hot {
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
 }
 .op,
 .ops div {
@@ -597,7 +629,7 @@ svg {
 }
 .keys button:active {
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
 }
 .keys svg {
   width: 24px;
@@ -623,7 +655,7 @@ svg {
 }
 #list button.lit {
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
 }
 #list .wide {
   grid-column: 1/-1;
@@ -631,7 +663,7 @@ svg {
 
 /* review */
 #tape {
-  background: #0b090ae0;
+  background: color-mix(in srgb, var(--pg) 87%, transparent);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -641,7 +673,7 @@ svg {
   display: block;
   width: 100%;
   height: 74px;
-  background: #0b090acc;
+  background: color-mix(in srgb, var(--pg) 80%, transparent);
   touch-action: pan-y;
   cursor: pointer;
 }
@@ -693,7 +725,7 @@ svg {
 .tot b {
   display: block;
   font:
-    400 34px/1.1 Anton,
+    400 34px/1.1 var(--disp),
     Impact,
     sans-serif;
 }
@@ -763,7 +795,7 @@ svg {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: #0b090ab8;
+  background: color-mix(in srgb, var(--pg) 72%, transparent);
 }
 .low {
   background: none;
@@ -804,9 +836,9 @@ svg {
   min-height: 60px;
   padding: 8px 18px;
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
   font:
-    400 27px/1.1 Anton,
+    400 27px/1.1 var(--disp),
     Impact,
     sans-serif;
   clip-path: polygon(0 5%, 41% 0, 100% 6%, 99% 96%, 57% 100%, 0.6% 94%);
@@ -855,7 +887,7 @@ svg {
 }
 .seg button[aria-pressed="true"] {
   background: var(--sw, var(--red));
-  color: #0b090a;
+  color: var(--on);
 }
 .seg small {
   display: block;
@@ -898,7 +930,7 @@ svg {
 }
 #who button[aria-pressed="true"] {
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
 }
 #who button[aria-pressed="true"] em {
   color: inherit;
@@ -924,7 +956,7 @@ svg {
 textarea {
   width: 100%;
   padding: 12px;
-  background: #0b090a;
+  background: var(--pg);
   border: 2px solid #4a4245;
   resize: vertical;
   font-size: 16px;
@@ -997,7 +1029,7 @@ body.cine #stage::after {
 }
 #cap b {
   font:
-    400 clamp(64px, 19vmin, 220px) / 1 Anton,
+    400 clamp(64px, 19vmin, 220px) / 1 var(--disp),
     Impact,
     sans-serif;
   text-transform: uppercase;
@@ -1261,7 +1293,7 @@ body.rec #cap {
 }
 #bye q {
   font:
-    400 24px/1.15 Anton,
+    400 24px/1.15 var(--disp),
     Impact,
     sans-serif;
   color: var(--c);
@@ -1280,7 +1312,7 @@ body.rec #cap {
   inset: 0;
   z-index: 31;
   overflow: hidden;
-  background: #0b090a;
+  background: var(--pg);
 }
 #vs::before,
 #vs::after {
@@ -1336,7 +1368,7 @@ body.rec #cap {
   max-width: 560px;
   padding: 12px 18px;
   background: var(--ink);
-  color: #0b090a;
+  color: var(--on);
   font-size: 21px;
   font-weight: 800;
   line-height: 1.2;
@@ -1374,7 +1406,7 @@ body.rec #cap {
   clip-path: polygon(0 0, 100% 0, 35% 100%);
 }
 #bd > .say.b {
-  background: #0b090a;
+  background: var(--pg);
   color: #fff;
   border-color: #fff;
 }
@@ -1405,9 +1437,9 @@ body.rec #cap {
 #mine {
   padding: 10px 16px 8px;
   background: var(--ink);
-  color: #0b090a;
+  color: var(--pg);
   font:
-    400 clamp(44px, 15vw, 62px) / 1.05 Anton,
+    400 clamp(44px, 15vw, 62px) / 1.05 var(--disp),
     Impact,
     sans-serif;
   letter-spacing: 0.06em;
@@ -1443,7 +1475,7 @@ body.rec #cap {
   padding: 0 14px;
   border: 0;
   border-radius: 0;
-  background: #0b090a;
+  background: var(--pg);
   color: var(--ink);
   font: inherit;
   font-size: 17px;
@@ -1451,7 +1483,7 @@ body.rec #cap {
 }
 #book #dc {
   font:
-    400 27px/1 Anton,
+    400 27px/1 var(--disp),
     Impact,
     sans-serif;
   letter-spacing: 0.06em;
@@ -1468,7 +1500,7 @@ body.rec #cap {
 }
 .alt {
   width: 100%;
-  color: #c9c2bd;
+  color: var(--dim);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -1510,7 +1542,7 @@ body.rec #cap {
   gap: 6px;
   align-items: stretch;
   padding: 10px;
-  background: #0b090a;
+  background: var(--pg);
   border-top: 4px solid var(--red);
   animation: ringIn 0.3s cubic-bezier(0.2, 1.2, 0.4, 1);
 }
@@ -1520,7 +1552,7 @@ body.rec #cap {
 #ring b {
   display: block;
   font:
-    400 25px/1.15 Anton,
+    400 25px/1.15 var(--disp),
     Impact,
     sans-serif;
   overflow-wrap: anywhere;
@@ -1538,7 +1570,7 @@ body.rec #cap {
 }
 #ring #ry {
   background: var(--red);
-  color: #0b090a;
+  color: var(--on);
   animation: ryPulse 0.47s ease-in-out infinite alternate;
 }
 @keyframes ringIn {
@@ -2121,4 +2153,234 @@ body.calm *::after {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* pick a look */
+#sTheme,
+#sBoard,
+#sMen {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+}
+#sBoard,
+#sMen {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+#sTheme button {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 12px 6px 9px;
+  background: linear-gradient(118deg, var(--a) 62%, var(--c) 62%);
+  color: var(--d);
+  font:
+    400 20px/1.1 var(--f),
+    Impact,
+    sans-serif;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px #8885;
+}
+#sTheme svg {
+  width: 62px;
+  height: 56px;
+  fill: var(--d);
+}
+#sTheme svg :is(g, .eye) {
+  fill: var(--b);
+}
+#sBoard button,
+#sMen button {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  padding: 6px 6px 7px;
+  background: var(--key);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+#sBoard i {
+  aspect-ratio: 2;
+  background: conic-gradient(var(--b) 25%, var(--a) 0 50%, var(--b) 0 75%, var(--a) 0) 0 0/50% 100%;
+}
+#sMen button {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#sMen img {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--lt);
+}
+#sMen img + img {
+  background: var(--dk);
+}
+#sMen button {
+  column-gap: 0;
+}
+#sMen span {
+  grid-column: 1 / -1;
+}
+#sMen button {
+  place-items: center;
+}
+:is(#sTheme, #sBoard, #sMen) button[aria-pressed="true"] {
+  outline: 3px solid var(--red);
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+/* vhs */
+:root[data-t="tape"] {
+  --pg: #07080f;
+  --pap: #11131f;
+  --key: #1f2336;
+  --ink: #eef2ff;
+  --dim: #a5adcb;
+  --disp: Tape;
+}
+:root[data-t="tape"] :is(.day, .tiles button, .big, #mine, #talk) {
+  clip-path: none;
+}
+:root[data-t="tape"] :is(.logo, .tiles b, .card h2, #msg, .day b) {
+  text-shadow:
+    -2px 0 #ff2e7ecc,
+    2px 0 #20d8f0cc;
+}
+:root[data-t="tape"] .day b {
+  text-shadow: 2px 0 #20d8f0aa;
+}
+:root[data-t="tape"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  background: repeating-linear-gradient(#0000 0 2px, #00000038 2px 4px);
+}
+
+/* manga */
+:root[data-t="manga"] {
+  --pg: #f4efe3;
+  --pap: #fffdf6;
+  --key: #e6dfcf;
+  --ink: #151314;
+  --dim: #5c564f;
+  --on: #fffdf6;
+  --disp: Ink;
+}
+:root[data-t="manga"] body {
+  color-scheme: light;
+}
+:root[data-t="manga"] :is(.day, .tiles button, .big, #mine, #talk, .row, .card, .pl, #info, #moves) {
+  clip-path: none;
+  box-shadow: inset 0 0 0 3px #151314;
+}
+:root[data-t="manga"] .tiles button:nth-child(odd) {
+  clip-path: polygon(0 0, 100% 0, 97% 100%, 0 100%);
+}
+:root[data-t="manga"] .logo {
+  text-shadow:
+    2px 2px 0 #fffdf6,
+    -2px 2px 0 #fffdf6,
+    2px -2px 0 #fffdf6,
+    -2px -2px 0 #fffdf6,
+    4px 4px 0 var(--red);
+}
+
+/* arcade */
+:root[data-t="arcade"] {
+  --pg: #0c0718;
+  --pap: #1a1034;
+  --key: #2d1c58;
+  --ink: #fff6d6;
+  --dim: #bcabe6;
+  --disp: Pixel;
+  --px: polygon(
+    0 8px,
+    4px 8px,
+    4px 4px,
+    8px 4px,
+    8px 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 4px,
+    calc(100% - 4px) 4px,
+    calc(100% - 4px) 8px,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 8px) calc(100% - 4px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 4px),
+    4px calc(100% - 4px),
+    4px calc(100% - 8px),
+    0 calc(100% - 8px)
+  );
+}
+:root[data-t="arcade"]
+  :is(.day, .tiles button, .big, #mine, #talk, .row, .seg button, .two button, .keys button) {
+  clip-path: var(--px);
+}
+:root[data-t="arcade"] .logo {
+  text-shadow: 4px 4px 0 #7a35c9;
+}
+
+/* heat cam */
+:root[data-t="heat"] {
+  --pg: #09030f;
+  --pap: #150a26;
+  --key: #2a1447;
+  --ink: #fff4de;
+  --dim: #b9a3d6;
+  --disp: Heat;
+}
+:root[data-t="heat"] :is(.day, .big) {
+  clip-path: none;
+  background: linear-gradient(95deg, #ffe96b, var(--red) 34%, #d6286a 78%, #7d0f8e);
+}
+:root[data-t="heat"] :is(.tiles button, #mine, #talk) {
+  clip-path: none;
+}
+:root[data-t="heat"] .logo {
+  text-shadow: 0 0 18px #d6286a;
+}
+
+/* blueprint */
+:root[data-t="draft"] {
+  --pg: #0a2050;
+  --pap: #0e2a66;
+  --key: #18408a;
+  --ink: #eef5ff;
+  --dim: #a9c3ea;
+  --on: #0a2050;
+  --disp: Draft;
+}
+:root[data-t="draft"] :is(.day, .tiles button, .big, #mine, #talk, .row) {
+  clip-path: none;
+}
+:root[data-t="draft"] :is(.tiles button, .row, .day) {
+  outline: 1px solid #cfe6ff99;
+  outline-offset: -5px;
+}
+:root[data-t="draft"] .logo {
+  text-shadow: none;
+}
+
+/* wide faces need a smaller logo */
+:root[data-t="manga"] .logo {
+  font-size: clamp(28px, 8.9vw, 56px);
+}
+:root:is([data-t="heat"], [data-t="draft"]) .logo {
+  font-size: clamp(31px, 9.9vw, 60px);
+}
+:root[data-t="tape"] .logo {
+  font-size: clamp(34px, 11vw, 64px);
+}
+:root:is([data-t="tape"], [data-t="heat"], [data-t="draft"]) .tiles b {
+  font-size: 21px;
+}
+:root:is([data-t="tape"], [data-t="heat"], [data-t="draft"], [data-t="manga"]) .day b {
+  font-size: clamp(28px, 8.6vw, 44px);
 }

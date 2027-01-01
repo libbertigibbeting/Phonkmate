@@ -1,0 +1,20 @@
+classic   Colin M.L. Burnett   CC BY-SA 3.0   https://en.wikipedia.org/wiki/User:Cburnett
+tall      Chessnut, Alexis Luengas   Apache 2.0   https://github.com/LexLuengas/chessnut-pieces
+clay      RhosGFX   CC0 1.0   https://rhosgfx.itch.io
+paper     Papercut, Nikolay Anzarov   CC BY 4.0   https://nikoichu.itch.io
+blocky    Totoy, Kosal Sen   CC BY 4.0
+goofy     kiwen-suwi, neverRare   CC BY 4.0   https://github.com/neverRare
+gold      Firi, James Faure   CC BY 4.0   https://github.com/jfaure/Firi-pieceset
+symbols   Shapes, flugsio   CC BY-SA 4.0   https://github.com/flugsio/chess_shapes
+viking    Celtic, Maurizio Monge   MIT   https://github.com/maurimo/chess-art
+castle    Fantasy, Maurizio Monge   MIT   https://github.com/maurimo/chess-art
+sharp     Spatial, Maurizio Monge   MIT   https://github.com/maurimo/chess-art
+book      Merida, Armando Hernandez Marroquin   GPLv2+   https://www.gnu.org/licenses/gpl-2.0.txt
+pixel     therealqtpi   AGPLv3+   https://www.gnu.org/licenses/agpl-3.0.txt
+letters   usolando   AGPLv3+   https://www.gnu.org/licenses/agpl-3.0.txt
+blood, neon, glitch   repainted from classic, same licence
+
+Most came by way of https://github.com/lichess-org/lila. Sizes were changed, and the gradients
+in viking, castle, sharp, book and gold were swapped for flat colours.
+
+Fonts: Anton, Archivo, VT323, Dela Gothic One, Pixelify Sans, Chakra Petch, Saira Stencil One. All SIL OFL 1.1.
