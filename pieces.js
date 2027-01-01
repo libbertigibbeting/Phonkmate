@@ -115,5 +115,4 @@ export const NANNY = {
     'he chewed my base',
     'don’t make him cry',
   ],
-  panic: ['HEY THAT’S ILLEGAL', 'REF??', 'he can’t DO that', 'WHAT', 'call his mom'],
 };
