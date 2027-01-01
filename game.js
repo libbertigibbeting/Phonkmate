@@ -1,5 +1,6 @@
 import { Chess } from './chess.js';
 import { BOTS } from './bots.js';
+import { face } from './faces.js';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -34,11 +35,16 @@ const buf = {};
 
 const CUE = {
     mate: [5.558, 130],
+    mate2: [5.558, 130],
+    mate3: [5.163, 140],
+    mate4: [5.867, 123.15],
+    mate5: [6.333, 114.05],
+    mate6: [4.167, 173.6],
     queen: [3.712, 130],
     rook: [3.449, 140],
     rook2: [3.449, 140],
     s1: [2.124, 114.05],
-    s2: [1.744, 139.2],
+    s2: [1.744, 173.6],
     s3: [1.969, 123.15],
     s4: [1.969, 123.15],
   },
@@ -55,15 +61,42 @@ const CUE = {
     'vb',
     'vq',
     'vr',
+    'vm',
   ];
-const raw = Object.fromEntries(
-  FILES.map((f) => [
-    f,
-    fetch(f + '.mp3')
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .catch(() => null),
-  ]),
-);
+const LATER = ['mate2', 'mate3', 'mate4', 'mate5', 'mate6'];
+const grab = (f) =>
+  fetch(f + '.mp3')
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .catch(() => null);
+const raw = Object.fromEntries(FILES.filter((f) => !LATER.includes(f)).map((f) => [f, grab(f)]));
+const decode = (f) =>
+  raw[f]
+    ?.then((b) => b && ac.decodeAudioData(b.slice(0)))
+    .then((b) => {
+      if (!b) return;
+      buf[f] = b;
+      if (f === LOBBY) lobby();
+    })
+    .catch(() => {});
+// the other checkmate songs can wait until the page is up
+function grabRest() {
+  for (const f of LATER) {
+    raw[f] = grab(f);
+    if (ac) decode(f);
+  }
+}
+// sub_clair twice per round, the rest once, never the same one back to back
+let setlist = [],
+  played = '';
+function mateSong() {
+  if (!setlist.length) {
+    setlist = ['mate', ...LATER].sort(() => Math.random() - 0.5);
+    if (!played) setlist = ['mate', ...setlist.filter((x) => x !== 'mate')];
+    if (setlist[0] === played) setlist.push(setlist.shift());
+  }
+  const n = setlist.shift();
+  return (played = buf[n] ? n : 'mate');
+}
 function audioOn() {
   if (ac) {
     if (ac.state !== 'running') ac.resume?.();
@@ -87,13 +120,7 @@ function audioOn() {
   mus = ac.createGain();
   mus.connect(out);
   mus.connect(an);
-  for (const f of FILES)
-    raw[f]
-      .then((b) => b && ac.decodeAudioData(b.slice(0)))
-      .then((b) => {
-        if (b) buf[f] = b;
-      })
-      .catch(() => {});
+  for (const f of FILES) decode(f);
 }
 function sfx(n, vol = 1, rate = 1) {
   if (!ac || !buf[n]) return;
@@ -118,7 +145,7 @@ function track(n, L) {
   s.connect(f).connect(g).connect(mus);
   f.type = 'lowpass';
   if (L > 0.3) {
-    f.frequency.setValueAtTime(n === 'mate' ? 2500 : 500, t);
+    f.frequency.setValueAtTime(n.startsWith('mate') ? 2500 : 500, t);
     f.frequency.exponentialRampToValueAtTime(15000, t + L - T / 2);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.9, t + Math.min(0.5, L * 0.4));
@@ -182,6 +209,32 @@ function muffle(open = 0.2, len = 11) {
   vlen = len;
   groove();
 }
+// muffled loop behind the menu, so the page has something to move to
+const LOBBY = 's3';
+function lobby() {
+  if (!menu || demo || E || !ac || !buf[LOBBY] || music?.loop) return;
+  stopMusic(0.2);
+  const [d, bpm] = CUE[LOBBY],
+    s = ac.createBufferSource(),
+    f = ac.createBiquadFilter(),
+    g = ac.createGain(),
+    t = ac.currentTime;
+  s.buffer = buf[LOBBY];
+  s.loop = true;
+  s.loopStart = d;
+  s.loopEnd = d + (24 * 60) / bpm;
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(190, t);
+  f.frequency.exponentialRampToValueAtTime(420, t + 1.5);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.55, t + 0.6);
+  s.connect(f).connect(g).connect(mus);
+  s.start(t, d);
+  music = { ss: [s], f, g, loop: true };
+  vibe = Infinity;
+  body.add('loud');
+  groove();
+}
 let vlen = 1,
   vr = 0,
   kk = 0,
@@ -237,22 +290,43 @@ function grv(now) {
 }
 let avg = 0;
 const WORD = { n: 0.356, b: 0.4, q: 0.26, r: 1.6 };
-function voice(p, L) {
-  if (!ac || !buf['v' + p]) return;
-  const s = ac.createBufferSource(),
+// nine takes of "mate" in one file: start, end, and where the word itself lands
+const TAKES = [
+  [0.16, 1.08, 0.82],
+  [2.06, 3.04, 2.58],
+  [3.56, 4.26, 3.74],
+  [4.78, 5.58, 4.96],
+  [5.84, 6.7, 6.16],
+  [7.58, 8.46, 7.8],
+  [9.02, 9.84, 9.24],
+  [11.52, 12.24, 11.56],
+  [13.74, 15.44, 15.2],
+];
+let take = (Math.random() * 9) | 0;
+function voice(p, L, vol = 1.25) {
+  const b = buf['v' + p];
+  if (!ac || !b) return;
+  const [from, to, hit] =
+      p === 'm' ? TAKES[(take = (take + 1 + ((Math.random() * 7) | 0)) % 9)] : [0, b.duration, WORD[p]],
+    lead = hit - from,
+    s = ac.createBufferSource(),
     g = ac.createGain(),
-    t = ac.currentTime + 0.02 + L - WORD[p];
-  s.buffer = buf['v' + p];
-  g.gain.value = 1.25;
+    now = ac.currentTime,
+    t = now + 0.02 + L - lead,
+    at = Math.max(now, t),
+    skip = Math.max(0, now - t);
+  s.buffer = b;
+  g.gain.value = vol;
   s.connect(g).connect(out);
-  s.start(Math.max(ac.currentTime, t), Math.max(0, ac.currentTime - t));
+  s.start(at, from + skip, Math.max(0.05, to - from - skip));
   const d = mus.gain;
-  d.cancelScheduledValues(ac.currentTime);
-  d.setValueAtTime(1, Math.max(ac.currentTime, t));
-  d.linearRampToValueAtTime(0.6, Math.max(ac.currentTime, t) + 0.08);
-  d.setValueAtTime(0.6, t + WORD[p] + 0.55);
-  d.linearRampToValueAtTime(1, t + WORD[p] + 1);
+  d.cancelScheduledValues(now);
+  d.setValueAtTime(1, at);
+  d.linearRampToValueAtTime(0.6, at + 0.08);
+  d.setValueAtTime(0.6, Math.max(at + 0.1, t + lead + 0.55));
+  d.linearRampToValueAtTime(1, Math.max(at + 0.2, t + lead + 1));
   shout = s;
+  return lead;
 }
 let shout = null;
 let mus;
@@ -1694,6 +1768,7 @@ function marks() {
   bd.querySelectorAll('.hl:not(.kn),.ck,.dt,.rg,.hint,.bdg').forEach((e) => e.remove());
   const l = game.history({ verbose: true }).pop();
   if (kind === 'hill' && !rush) for (const s of MIDDLE) el('hill', s);
+  for (const [s, p] of Object.entries(pcs)) p.classList.toggle('up', s === sel);
   for (const s of [l?.from, l?.to, sel]) if (s) el('hl', s);
   if (pre) for (const s of [pre.from, pre.to]) el('hl pm', s);
   if (sel) {
@@ -1721,7 +1796,7 @@ function person(c) {
   if (rush) return { name: c === me ? 'you' : side(c), sub: c === me ? side(c) : '', pic: c + 'k' };
   if (c === me) return { name: 'you', sub: side(c), pic: c + 'k' };
   if (net?.on) return { name: 'friend', sub: side(c), pic: c + 'k' };
-  return { name: foe.name, sub: foe.rating, pic: c + foe.piece[1] };
+  return { name: foe.name, sub: foe.rating, pic: 'fc', colour: foe.colour };
 }
 const faces = () => {
   for (const [p, c] of [
@@ -1751,7 +1826,13 @@ function hud() {
       s = document.createElement('span'),
       up = mat[c] - mat[other(c)];
     bar.classList.toggle('on', !over && game.turn() === c);
-    bar.querySelector('i').className = who.pic;
+    const i = bar.querySelector('i');
+    i.className = who.pic;
+    i.style.setProperty('--c', who.colour || '');
+    if (who.pic !== 'fc') {
+      i.textContent = '';
+      delete i.dataset.k;
+    } else if (!i.dataset.k?.startsWith(foe.id)) mood();
     b.textContent = who.name;
     s.textContent = kind === 'three' && !rush ? 'checks ' + given[c] + '/3' : who.sub;
     b.append(s);
@@ -1834,23 +1915,91 @@ async function weigh(mv) {
     r = await judge({ job: 'judge', fen, kind, count: checks(), ms: 140 });
   if (!r || my !== gen) return;
   ev[i] = { ...r, fen };
-  if (mv?.color === me && !over && lossOf(ev[i - 1], ev[i], mv) > 20) talk('hang', 0.8);
+  if (!mv || over) return;
+  if (mv.color === me && lossOf(ev[i - 1], ev[i], mv) > 20) {
+    talk('hang', { odds: 0.8 });
+    return;
+  }
+  // once a game they mention how it's going
+  const theirs = game.turn() === me ? -r.cp : r.cp;
+  if (Math.abs(theirs) > 550 && i > 9 && !told.has('score')) {
+    told.add('score');
+    talk(theirs > 0 ? 'up' : 'down');
+  }
 }
 
 // the bot talks
+const MOOD = {
+  happy: ['take', 'bigtake', 'hang', 'check', 'fork', 'promo', 'up', 'win', 'hi', 'back', 'after'],
+  mad: ['lose', 'checked', 'undo', 'down', 'loss', 'slow', 'castle'],
+  shock: ['bigloss', 'forked', 'sac', 'low', 'poke'],
+};
+const ALWAYS = ['win', 'loss', 'draw', 'hi', 'back', 'after', 'bigtake', 'bigloss', 'poke'];
 let said = 0,
-  hush = 0;
-function talk(k, odds = 1) {
-  if (rush || rv || net?.on || demo || menu || !foe[k] || Math.random() > odds) return;
-  if (performance.now() - said < 2600 && !['win', 'loss', 'hi'].includes(k)) return;
+  hush = 0,
+  typing = 0,
+  lost = 'pawn',
+  told = new Set(),
+  spoken = [];
+function mood(m = 'calm') {
+  const i = $('pT').querySelector('i'),
+    k = foe.id + m;
+  if (i.dataset.k === k) return;
+  i.dataset.k = k;
+  i.innerHTML = face(foe.id, m);
+}
+function pickLine(k) {
+  const fresh = foe[k].filter((x) => !spoken.includes(x)),
+    l = rnd(fresh.length ? fresh : foe[k]);
+  spoken.push(l);
+  if (spoken.length > 60) spoken.shift();
+  return l.replaceAll('{p}', lost);
+}
+function talk(k, { odds = 1, p } = {}) {
+  if (rush || rv || net?.on || demo || menu || !foe[k] || Math.random() > odds) return '';
+  if (performance.now() - said < 2600 && !ALWAYS.includes(k)) return '';
   said = performance.now();
-  const t = $('talk');
+  if (p) lost = NAME[p];
+  const t = $('talk'),
+    l = pickLine(k),
+    hit = Object.keys(MOOD).find((m) => MOOD[m].includes(k)) || 'calm';
+  clearTimeout(hush);
+  clearInterval(typing);
   t.textContent = '';
   void t.offsetWidth;
-  t.textContent = rnd(foe[k].filter((x) => x !== t.dataset.was));
-  t.dataset.was = t.textContent;
-  clearTimeout(hush);
-  hush = setTimeout(() => (t.textContent = ''), 4200);
+  t.setAttribute('aria-label', l);
+  t.style.setProperty('--c', foe.colour);
+  t.className = foe.id;
+  mood(hit);
+  if (!calm)
+    $('pT')
+      .querySelector('i')
+      .animate(
+        [
+          { scale: 1, rotate: '0deg' },
+          { scale: '1.25 .85', rotate: '-9deg' },
+          { scale: '.9 1.2', rotate: '7deg' },
+          { scale: 1, rotate: '0deg' },
+        ],
+        { duration: 320 },
+      );
+  let n = calm ? l.length : 1;
+  const step = () => {
+    t.textContent = l.slice(0, n);
+    if (n % 2 && l[n - 1] !== ' ')
+      sfx('move' + (1 + (n % 3)), 0.16, foe.pitch * (0.94 + Math.random() * 0.14));
+    if (n++ >= l.length) clearInterval(typing);
+  };
+  step();
+  if (!calm) typing = setInterval(step, 26);
+  hush = setTimeout(
+    () => {
+      t.textContent = '';
+      if (!over) mood();
+    },
+    2600 + l.length * 62,
+  );
+  return l;
 }
 
 // clocks
@@ -1874,6 +2023,10 @@ setInterval(() => {
   if (!clock || rush || !game.history().length || (net?.on && !net.conn?.open)) return;
   const c = game.turn();
   left[c] -= dt;
+  if (c === me && left[c] < 15000 && !told.has('low')) {
+    told.add('low');
+    talk('low');
+  }
   faces();
   if (left[c] > 0) return;
   if (!net?.on || c === me) {
@@ -2114,9 +2267,15 @@ async function play(m) {
     return;
   }
   if (demo) return;
+  const p = mv.captured;
   if (fork) talk(mine ? 'forked' : 'fork');
-  else if (game.inCheck()) talk(mine ? 'checked' : 'check', 0.5);
-  else if (lv) talk(mine ? 'lose' : 'take', 0.6);
+  else if (p === 'q') talk(mine ? 'bigloss' : 'bigtake', { p });
+  else if (sac && mine) talk('sac');
+  else if (mv.promotion && mine) talk('promo');
+  else if (game.inCheck()) talk(mine ? 'checked' : 'check', { odds: 0.6 });
+  else if (lv) talk(mine ? 'lose' : 'take', { odds: 0.75, p });
+  else if (p) talk(mine ? 'lose' : 'take', { odds: 0.25, p });
+  else if (mine && /[kq]/.test(mv.flags)) talk('castle');
   if (drawn()) {
     finish('draw', drawn(), null);
     return;
@@ -2194,6 +2353,14 @@ const later = (f, ms) => {
   const my = gen;
   wait(ms).then(() => my === gen && f());
 };
+function lastWords(k) {
+  const l = k && talk(k);
+  $('bye').hidden = !l;
+  if (!l) return;
+  $('bye').style.setProperty('--c', foe.colour);
+  $('bye').innerHTML = `<i>${face(foe.id, k === 'win' ? 'happy' : k === 'loss' ? 'mad' : 'calm')}</i>`;
+  $('bye').append(Object.assign(document.createElement('q'), { textContent: l }));
+}
 function endCard(title, text, note, again, extra = {}) {
   $('eh').textContent = title;
   $('ep').textContent = text;
@@ -2203,6 +2370,7 @@ function endCard(title, text, note, again, extra = {}) {
   $('replay').hidden = !extra.edit || !ready;
   $('clip').hidden = !extra.edit || !canRec;
   $('rev').hidden = !extra.review;
+  $('bye').hidden = true;
 }
 const moveCount = () => Math.ceil(game.history().length / 2);
 function prep(mv, won) {
@@ -2225,7 +2393,7 @@ function prep(mv, won) {
   hud();
   $('msg').textContent = title;
   $('sub').textContent = '';
-  talk(win ? 'loss' : 'win');
+  lastWords(win ? 'loss' : 'win');
 }
 function finish(title, text, winner) {
   if (E) {
@@ -2246,7 +2414,7 @@ function finish(title, text, winner) {
   hud();
   $('msg').textContent = title;
   $('sub').textContent = text;
-  if (winner) talk(winner === me ? 'loss' : 'win');
+  lastWords(!winner ? (winner === null ? 'draw' : '') : winner === me ? 'loss' : 'win');
   showEnd();
 }
 function showEnd() {
@@ -2335,7 +2503,7 @@ function edit(o) {
     const lv = o.mate ? 4 : o.lv,
       cue =
         lv === 4
-          ? 'mate'
+          ? o.song || mateSong()
           : o.sac === 'r'
             ? 'rook'
             : lv === 3
@@ -2388,7 +2556,8 @@ function edit(o) {
     for (const c of ['#ff1020', '#e50d1c', '#f5101f', '#000000', '#d10a18', '#08000a']) tint(pa.k, c);
     prep3(E);
     track(cue, L);
-    if (E.say) voice(E.say, L);
+    if (o.mate && o.words === WINS.mate) E.say = 'm';
+    if (E.say) E.lead = voice(E.say, L);
     say('');
     body.add('edit');
     last = performance.now();
@@ -2402,6 +2571,7 @@ function endEdit(skip) {
     try {
       shout?.stop();
     } catch {}
+  if (!rec) tearOff(e);
   E = null;
   body.remove('edit', 'cine');
   say('');
@@ -2434,6 +2604,10 @@ function build(e) {
   if (k !== e.bk) {
     e.bk = k;
     if (k === 1 && e.lv > 1) body.add('cine');
+    if (e.say === 'm' && !e.sd && e.t > e.L - e.beat * 1.05) {
+      e.sd = 3;
+      say(e.words[0], 'lo');
+    }
     if (e.sac === 'r' && !e.sd && e.t > e.L - 1.5) {
       e.sd = 1;
       say('he sacrifices', 'lo');
@@ -2562,7 +2736,11 @@ function runEdit(dt) {
   if (b !== e.k) {
     e.k = b;
     if (e.mate) {
-      if (b === 0) say(w[0], 'lo');
+      // with the voice, "mate" lands on the drop, so "check" comes just before it
+      if (e.say === 'm') {
+        if (b === 0) say(w[1], 'r');
+        else if (b === 3) say('');
+      } else if (b === 0) say(w[0], 'lo');
       else if (b === 2) say(w[1], 'r');
       else if (b === 4) say('');
       if (b === 9 && e.n === 32) showEnd();
@@ -3029,6 +3207,7 @@ function skipBuild() {
     shout?.stop();
   } catch {}
   track(e.cue, 0.1);
+  if (e.say === 'm') say(e.words[0], 'lo');
   if (e.say) voice(e.say, 0.1);
 }
 
@@ -3050,7 +3229,12 @@ function reset() {
   ev = [];
   idle = 0;
   $('talk').textContent = '';
+  clearInterval(typing);
+  clearTimeout(hush);
+  told = new Set();
   $('end').hidden = $('promo').hidden = true;
+  if (vibe === Infinity) vibe = 0;
+  body.remove('loud');
 }
 function enter(title) {
   menu = demo = false;
@@ -3060,6 +3244,7 @@ function enter(title) {
   $('tape').hidden = $('deck').hidden = !rv;
   $('info').hidden = $('moves').hidden = $('keys').hidden = !!rv;
   $('list').hidden = true;
+  for (const k of ['setup', 'paste', 'nums', 'sett', 'net']) $(k).hidden = true;
   $('giveup').hidden = run?.type === 'daily';
   unsure();
   cur = me === 'w' ? 'e2' : 'e7';
@@ -3067,6 +3252,7 @@ function enter(title) {
   sync();
   hud();
   backdrop();
+  deal();
 }
 function toMenu() {
   leave();
@@ -3079,8 +3265,10 @@ function toMenu() {
   $('home').hidden = false;
   front();
   backdrop();
+  lobby();
 }
-addEventListener('popstate', () => menu || rec || toMenu());
+const goBack = () => cut(toMenu, { back: true });
+addEventListener('popstate', () => menu || rec || goBack());
 function front() {
   const s = saved('save', null),
     d = daySaved(),
@@ -3110,14 +3298,36 @@ function front() {
     }),
   );
 }
+const shutting = new Map();
+function shut(s) {
+  if (s.hidden || shutting.has(s)) return;
+  if (calm) {
+    s.hidden = true;
+    return;
+  }
+  s.classList.add('out');
+  shutting.set(
+    s,
+    setTimeout(() => {
+      s.hidden = true;
+      unshut(s);
+    }, 170),
+  );
+}
+function unshut(s) {
+  clearTimeout(shutting.get(s));
+  shutting.delete(s);
+  s.classList.remove('out');
+}
 const sheet = (id) => {
+  unshut($(id));
   $(id).hidden = false;
   $(id).querySelector('.card').scrollTop = 0;
 };
 for (const s of document.querySelectorAll('.sheet')) {
   const x = s.querySelector('.x');
   if (!x) continue;
-  if (s.id !== 'net') x.onclick = () => (s.hidden = true);
+  if (s.id !== 'net') x.onclick = () => shut(s);
   s.addEventListener('click', (e) => e.target === s && x.click());
 }
 function seg(id, items, on, pick) {
@@ -3154,8 +3364,11 @@ function setup(what, go, label) {
   $('sh').textContent = { bot: 'pick a bot', friend: 'play a friend', mates: 'mate in one' }[what];
   $('go').textContent = label;
   $('go').onclick = () => {
-    $('setup').hidden = true;
-    go();
+    const on = who.querySelector('[aria-pressed="true"]') || $('go');
+    if (what === 'friend') {
+      shut($('setup'));
+      go();
+    } else cut(go, { from: on, k: what === 'mates' ? 'wq' : on.querySelector('i').className.split(' ')[0] });
   };
   const who = $('who');
   who.textContent = $('tyInfo').textContent = '';
@@ -3183,10 +3396,15 @@ function setup(what, go, label) {
   if (what === 'bot')
     for (const b of BOTS) {
       const e = document.createElement('button');
-      e.innerHTML = `<i class="${b.piece}"></i><span><b>${b.name}</b><em>${b.about}</em></span><em>${b.rating}</em>`;
+      e.innerHTML = `<i class="${b.piece} fc">${face(b.id)}</i><span><b>${b.name}</b><em>${b.about}</em></span><em>${b.rating}</em>`;
+      e.style.setProperty('--c', b.colour);
       e.setAttribute('aria-pressed', b.id === opt.bot);
       e.onclick = () => {
-        for (const o of who.children) o.setAttribute('aria-pressed', o === e);
+        [...who.children].forEach((o, n) => {
+          o.setAttribute('aria-pressed', o === e);
+          o.querySelector('i').innerHTML = face(BOTS[n].id, o === e ? 'happy' : 'calm');
+          o.querySelector('em').textContent = o === e ? `“${rnd(b.hi)}”` : BOTS[n].about;
+        });
         keep('bot')(b.id);
       };
       who.append(e);
@@ -3258,47 +3476,106 @@ function begin(o) {
   );
   weigh();
   if (net?.on) return;
-  talk('hi');
-  if (game.turn() !== me) answer();
+  const met = log.filter((x) => x.vs === foe.id),
+    hello = o.again ? 'after' : met.length && Math.random() < 0.6 ? 'back' : 'hi',
+    my = gen;
+  if (o.vs) splash(hello);
+  else if (!game.history().length) talk(hello);
+  curtain.then(() => my === gen && !over && !busy && game.turn() !== me && answer());
+}
+let curtain = Promise.resolve();
+// "you against them" card
+function splash(k) {
+  const l = pickLine(k),
+    v = $('vs');
+  v.style.setProperty('--c', foe.colour);
+  v.innerHTML = `<div class="who">${face(foe.id, 'happy')}</div><div class="line"><h2></h2><p></p></div>`;
+  v.querySelector('h2').textContent = foe.name;
+  v.querySelector('p').textContent = l;
+  v.hidden = false;
+  sfx('impact', 0.5, 0.9);
+  stab();
+  curtain = new Promise((done) => {
+    const end = () => {
+      clearTimeout(t);
+      v.onclick = null;
+      done();
+    };
+    const t = setTimeout(end, 1250 + l.length * 14);
+    v.onclick = end;
+  });
 }
 const newGame = () => {
   foe = BOTS.find((b) => b.id === opt.bot) || BOTS[0];
-  begin({ side: opt.side, kind: opt.kind, clock: clockOf(opt.clock), fen: firstFen(opt.kind) });
+  begin({
+    side: opt.side,
+    kind: opt.kind,
+    clock: clockOf(opt.clock),
+    fen: firstFen(opt.kind),
+    vs: !calm && ready,
+  });
 };
 const newRun = () => (opt.mates === 'streak' ? startRun('streak') : startRun('timed', { secs: +opt.mates }));
 
+// whoever is on the menu button changes every few seconds
+let guest = (Math.random() * BOTS.length) | 0;
+function swapGuest() {
+  if (!menu || demo || document.hidden) return;
+  guest = (guest + 1) % BOTS.length;
+  const i = $('bots').querySelector('i'),
+    b = BOTS[guest];
+  i.innerHTML = face(b.id, rnd(['calm', 'happy', 'mad', 'shock']));
+  $('bots').querySelector('em').textContent = b.name;
+  if (!calm)
+    i.firstChild.animate(
+      [{ translate: '0 110%', rotate: '20deg' }, { translate: '0 -8%', offset: 0.7 }, { translate: 0 }],
+      { duration: 300, easing: 'ease-out' },
+    );
+}
+swapGuest();
+setInterval(swapGuest, 2600);
+$('pT').querySelector('i').onclick = () => {
+  if ($('pT').querySelector('.fc') && !over) talk('poke');
+};
 $('bots').onclick = () => setup('bot', newGame, 'play');
 $('rush').onclick = () => setup('mates', newRun, 'go');
-$('daily').onclick = () => (daySaved().rows.length > 2 ? dayCard() : startRun('daily'));
+$('daily').onclick = () =>
+  daySaved().rows.length > 2 ? dayCard() : cut(() => startRun('daily'), { from: $('mini'), k: 'wk' });
 $('stats').onclick = numbers;
 $('cont').onclick = () => {
   const s = saved('save', null);
   if (!s) return;
   foe = BOTS.find((b) => b.id === s.foe) || BOTS[0];
-  begin({ ...s, side: s.me });
+  cut(() => begin({ ...s, side: s.me }), { from: $('cont'), k: foe.piece });
 };
 $('again').onclick = () => {
-  if (rush) {
-    if (run.type === 'timed') startRun('timed', { secs: run.secs });
-    else if (run.type === 'daily' || $('again').textContent === 'next one') nextMate();
+  if (net?.on && !rush) {
+    askAgain();
+    return;
+  }
+  const next = $('again').textContent === 'next one';
+  cut(() => {
+    if (!rush) begin({ side: other(me), kind, clock, fen: firstFen(kind), again: true });
+    else if (run.type === 'timed') startRun('timed', { secs: run.secs });
+    else if (run.type === 'daily' || next) nextMate();
     else startRun('streak');
-  } else if (net?.on) askAgain();
-  else begin({ side: other(me), kind, clock, fen: firstFen(kind) });
+  });
 };
 $('back').onclick = () => {
   if (net?.on && !over && !confirm('Leave the game? Your friend gets told.')) return;
-  toMenu();
+  goBack();
 };
-$('menuE').onclick = toMenu;
+$('menuE').onclick = () => (menu ? shut($('end')) : goBack());
 $('replay').onclick = () => {
   if (E) endEdit(true);
-  $('end').hidden = true;
+  shut($('end'));
   audioOn();
   lastMate?.(rush ? 10 : 32);
 };
 $('undo').onclick = () => {
   if (busy || over || rush) return;
   undone = true;
+  talk('undo');
   do game.undo();
   while (game.history().length && game.turn() !== me);
   ev.length = game.history().length + 1;
@@ -3372,6 +3649,7 @@ $('gear').onclick = () => {
   seg('sSnd', onOff, !muted, (v) => sound(!v));
   seg('sCalm', onOff, !calm, (v) => {
     calm = !v;
+    body.toggle('calm', calm);
     store.set('calm', +calm);
     backdrop();
   });
@@ -3388,6 +3666,7 @@ $('gear').onclick = () => {
 };
 label();
 dress();
+body.toggle('calm', calm);
 document.addEventListener('visibilitychange', () => {
   if (ac && !rec) document.hidden ? ac.suspend() : ac.resume();
 });
@@ -3408,7 +3687,6 @@ $('cut').onclick = () => {
     b.className = 'row';
     b.innerHTML = `<span>${{ 1: 'beat', 0: 'lost to', 0.5: 'drew with' }[x.r]} ${name}</span><em>${x.acc ? x.acc + '%' : Math.ceil(x.n / 2) + ' moves'}</em>`;
     b.onclick = () => {
-      $('paste').hidden = true;
       review(x.pgn, x.kind, x.me, { [x.me]: 'you', [other(x.me)]: name });
     };
     old.append(b);
@@ -3452,7 +3730,6 @@ $('pGo').onclick = async () => {
     err('Couldn’t read that. It should look like 1. e4 e5 2. Nf3 and so on.');
     return;
   }
-  $('paste').hidden = true;
   $('pgn').value = '';
 };
 
@@ -3680,8 +3957,13 @@ function openTape(t, at) {
 function review(pgn, k, mine, names, result) {
   const t = tape(pgn, k, mine, names, result);
   if (!t.h.length) throw Error('no moves');
-  openTape(t, 0);
-  t.ready = listen(t, [], (i) => rv === t && progress(i)).then((ok) => ok && rv === t && analysed());
+  cut(
+    () => {
+      openTape(t, 0);
+      t.ready = listen(t, [], (i) => rv === t && progress(i)).then((ok) => ok && rv === t && analysed());
+    },
+    { from: $('pGo'), k: 'wb' },
+  );
 }
 function progress(i) {
   wave();
@@ -3912,7 +4194,7 @@ $('mkClip').onclick = () => {
   loadShot();
   record_();
 };
-$('rev').onclick = () => lastTape && openTape(lastTape);
+$('rev').onclick = () => lastTape && cut(() => openTape(lastTape), { from: $('rev'), k: 'wb' });
 
 function numbers() {
   const box = $('numsIn'),
@@ -3952,7 +4234,7 @@ function numbers() {
       const g = log.filter((x) => x.vs === b.id);
       if (!g.length) return '';
       const won = g.filter((x) => x.r === 1).length;
-      return `<div class="bar"><span>${b.name}</span><u style="--w:${(100 * won) / g.length}%"></u><em>${won} of ${g.length}</em></div>`;
+      return `<div class="bar" style="--c:${b.colour}"><i class="fc">${face(b.id, won * 2 > g.length ? 'mad' : 'happy')}</i><span>${b.name}</span><u style="--w:${(100 * won) / g.length}%"></u><em>${won} of ${g.length}</em></div>`;
     }).join('');
     if (bars) box.append(note('<h3>wins against</h3>' + bars));
   }
@@ -3975,6 +4257,308 @@ function numbers() {
     x.fillRect((i * w) / R.length + 1, h - y, Math.min(w / R.length - 3, 40), y);
   });
 }
+
+// moving between screens
+const wipe = $('wipe'),
+  wx = wipe.getContext('2d');
+let cutting = false,
+  wiping = 0;
+function onWipe(ms, paint, z = 30) {
+  const my = ++wiping,
+    d = Math.min(devicePixelRatio || 1, 1.5),
+    w = (wipe.width = Math.ceil(innerWidth * d)),
+    h = (wipe.height = Math.ceil(innerHeight * d));
+  wipe.style.zIndex = z;
+  wipe.hidden = false;
+  return new Promise((done) => {
+    const t0 = performance.now(),
+      tick = () => {
+        if (my !== wiping) {
+          done();
+          return;
+        }
+        const u = clamp((performance.now() - t0) / ms);
+        wx.setTransform(1, 0, 0, 1, 0, 0);
+        wx.globalAlpha = 1;
+        paint(u, w, h, d);
+        if (u < 1) requestAnimationFrame(tick);
+        else done();
+      };
+    tick();
+  });
+}
+const wipeOff = () => {
+  wiping++;
+  wipe.hidden = true;
+};
+const redNow = () => getComputedStyle(document.documentElement).getPropertyValue('--red').trim();
+// torn strips, one side per strip. q 0 = off screen, 1 = covered
+function strips(q, w, h, col, seed, lean) {
+  const N = 7,
+    R = Math.hypot(w, h),
+    th = R / N;
+  // skip the part of the sweep that happens off screen
+  const half = (w * Math.cos(lean) + h * Math.abs(Math.sin(lean))) / 2 / R;
+  q = mix((0.5 - half) / 1.12 / 1.5, (0.5 + half + 0.08) / 1.12, q);
+  wx.save();
+  wx.translate(w / 2, h / 2);
+  wx.rotate(lean);
+  wx.fillStyle = col;
+  for (let i = 0; i < N; i++) {
+    const k = clamp(q * (1 + rs(seed + i * 3) * 0.55)),
+      dir = i % 2 ? 1 : -1,
+      edge = -R / 2 + R * 1.12 * k,
+      y = -R / 2 + i * th;
+    if (k <= 0) continue;
+    wx.beginPath();
+    wx.moveTo(dir * (-R / 2 - 9), y - 2);
+    wx.lineTo(dir * edge, y - 2);
+    for (let j = 1; j < 6; j++)
+      wx.lineTo(dir * (edge + (rs(seed + i * 11 + j) - 0.35) * R * 0.11), y + (th * j) / 6);
+    wx.lineTo(dir * (edge - R * 0.03), y + th + 2);
+    wx.lineTo(dir * (-R / 2 - 9), y + th + 2);
+    wx.fill();
+  }
+  wx.restore();
+}
+const fast = (x) => x * x * x;
+async function cut(swap, o = {}) {
+  audioOn();
+  if (cutting || calm || !ready || document.hidden) {
+    swap();
+    return;
+  }
+  cutting = true;
+  const red = redNow(),
+    seed = Math.random() * 99,
+    lean = (o.back ? 0.24 : -0.24) + (Math.random() - 0.5) * 0.1,
+    box = o.from?.getBoundingClientRect(),
+    icon = o.from?.querySelector?.('img,i')?.getBoundingClientRect() || box,
+    im = o.k && ['#5c0c12', red, '#0b090a'].map((c) => tint(o.k, c));
+  sfx('take', 0.5, 0.8);
+  if (o.now) {
+    wipeOff();
+  } else if (im && icon?.width) {
+    await onWipe(330, (u, w, h, d) => {
+      wx.clearRect(0, 0, w, h);
+      const s0 = Math.max(44, Math.min(icon.width, icon.height)) * d,
+        big = Math.hypot(w, h) * 4.2;
+      im.forEach((c, i) => {
+        const q = clamp(u * 1.35 - i * 0.14);
+        if (!q) return;
+        const s = s0 * (big / s0) ** (q * q * 0.55 + q * 0.45),
+          m = ease(Math.min(1, q * 1.5));
+        wx.save();
+        wx.translate(
+          mix((icon.left + icon.width / 2) * d, w / 2, m),
+          mix((icon.top + icon.height / 2) * d, h / 2, m),
+        );
+        wx.rotate((q - 0.1) * 0.55 * (o.back ? -1 : 1));
+        wx.drawImage(c, -s / 2, -s * 0.62, s, s);
+        wx.restore();
+      });
+    });
+  } else
+    await onWipe(260, (u, w, h) => {
+      wx.clearRect(0, 0, w, h);
+      strips(1 - fast(1 - clamp(u * 1.25)), w, h, red, seed, lean);
+      strips(1 - fast(1 - clamp(u * 1.3 - 0.3)), w, h, '#0b090a', seed + 5, lean);
+    });
+  const cover = (_, w, h) => {
+    wx.fillStyle = '#0b090a';
+    wx.fillRect(0, 0, w, h);
+  };
+  onWipe(1, cover);
+  try {
+    swap();
+  } finally {
+    cutting = false;
+  }
+  sfx('impact', 0.3, 1.25);
+  await wait(30);
+  await curtain;
+  $('vs').hidden = true;
+  const turn = -lean;
+  await onWipe(400, (u, w, h) => {
+    wx.clearRect(0, 0, w, h);
+    strips(1 - clamp(u * 1.2 - 0.2) ** 1.3, w, h, red, seed + 9, turn);
+    strips(1 - clamp(u * 1.3) ** 1.3, w, h, '#0b090a', seed + 9, turn);
+  });
+  wipe.hidden = true;
+}
+
+// pieces drop onto the board
+function deal() {
+  if (calm || rv) return;
+  let n = 0;
+  for (const [s, p] of Object.entries(pcs)) {
+    const [x, y] = xy(s),
+      far = (me === 'w') === p.className.includes(' w') ? 7 - y : y;
+    n = Math.max(n, far);
+    p.animate(
+      [
+        { translate: '0 -90%', scale: 1.7, opacity: 0 },
+        { translate: '0 0', scale: 0.9, opacity: 1, offset: 0.6 },
+        { translate: '0 0', scale: 1, opacity: 1 },
+      ],
+      { duration: 300, delay: 90 + x * 26 + far * 30, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'backwards' },
+    );
+  }
+  const my = gen;
+  [0, 1, 2, 3].forEach((i) =>
+    setTimeout(() => my === gen && sfx('move' + (1 + (i % 3)), 0.45, 0.9 + i * 0.08), 260 + i * 62),
+  );
+}
+
+// the last frame of an edit gets ripped up and the board comes through
+function tearOff(e) {
+  if (calm || document.hidden || (menu && !demo) || !ready) return;
+  const shot = document.createElement('canvas');
+  shot.width = cv.width;
+  shot.height = cv.height;
+  shot.getContext('2d').drawImage(cv, 0, 0);
+  const red = redNow(),
+    at = pcs[e.mv.to],
+    spot = (at || bd).getBoundingClientRect(),
+    N = 8,
+    lean = (e.seed % 1 > 0.5 ? 1 : -1) * (0.25 + (e.seed % 0.3)),
+    small_ = e.lv < 2;
+  onWipe(
+    small_ ? 270 : 430,
+    (u, w, h, d) => {
+      wx.clearRect(0, 0, w, h);
+      if (small_) {
+        // small captures get sucked back into the square they happened on
+        const q = fast(u),
+          cx = mix(w / 2, (spot.left + spot.width / 2) * d, q),
+          cy = mix(h / 2, (spot.top + spot.height / 2) * d, q),
+          sw = mix(w, spot.width * d, q),
+          sh = mix(h, spot.height * d, q);
+        wx.save();
+        wx.translate(cx, cy);
+        wx.rotate(lean * 0.5 * Math.sin(u * Math.PI));
+        wx.fillStyle = red;
+        wx.fillRect(-sw / 2 - 5 * d, -sh / 2 - 5 * d, sw + 10 * d, sh + 10 * d);
+        const k = Math.max(sw / shot.width, sh / shot.height);
+        wx.beginPath();
+        wx.rect(-sw / 2, -sh / 2, sw, sh);
+        wx.clip();
+        wx.drawImage(shot, (-shot.width * k) / 2, (-shot.height * k) / 2, shot.width * k, shot.height * k);
+        wx.restore();
+        return;
+      }
+      const R = Math.hypot(w, h),
+        th = R / N,
+        z = 1 + u * 0.12;
+      for (const [im, late] of [
+        [null, 0.13],
+        [shot, 0],
+      ])
+        for (let i = 0; i < N; i++) {
+          const q = clamp(u * 1.5 - rs(e.seed + i * 5) * 0.32 - late) ** 2.2,
+            dir = i % 2 ? 1 : -1;
+          if (q >= 1) continue;
+          wx.save();
+          wx.translate(w / 2, h / 2);
+          wx.rotate(lean);
+          wx.translate(dir * q * R * 1.05, 0);
+          wx.beginPath();
+          wx.rect(-R / 2, -R / 2 + i * th - 0.5, R, th + 1);
+          wx.clip();
+          if (im) {
+            wx.rotate(-lean);
+            wx.drawImage(im, (-w / 2) * z, (-h / 2) * z, w * z, h * z);
+          } else {
+            wx.fillStyle = i % 3 ? red : '#f4f0e8';
+            wx.fillRect(-R / 2, -R / 2 + i * th, R, th + 1);
+          }
+          wx.restore();
+        }
+    },
+    15,
+  ).then(() => !cutting && (wipe.hidden = true));
+  sfx('take', 0.35, 0.7);
+  const k = small_ ? 0.4 : 1,
+    late = small_ ? 210 : 120;
+  $('left').animate(
+    [
+      { transform: `scale(${1 + 0.22 * k}) rotate(${lean * 9 * k}deg)` },
+      { transform: `scale(${1 - 0.03 * k}) rotate(${-lean * 2 * k}deg)`, offset: 0.55 },
+      { transform: 'none' },
+    ],
+    { duration: 380, delay: late - 80, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' },
+  );
+  setTimeout(() => {
+    if (menu && !demo) return;
+    const f = el('hl kn', e.mv.to);
+    f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished.then(
+      () => f.remove(),
+      () => {},
+    );
+    pcs[e.mv.to]?.animate([{ scale: 1.5 }, { scale: 0.92 }, { scale: 1 }], {
+      duration: 320,
+      easing: 'ease-out',
+    });
+  }, late);
+}
+
+// buttons
+document.addEventListener('pointerdown', audioOn, { capture: true });
+document.addEventListener(
+  'click',
+  (ev_) => {
+    const b = ev_.target.closest('button,a.row');
+    if (!b || b.disabled) return;
+    const loud = b.matches('.day,.tiles button,.big');
+    if (!b.closest('#deck')) {
+      sfx(loud ? 'take' : 'move2', loud ? 0.8 : 0.5, loud ? 1.1 : 1.35);
+      if (loud) sfx('impact', 0.16, 1.6);
+    }
+    if (calm) return;
+    const n = loud ? 7 : 4;
+    b.animate(
+      [
+        { translate: '0 0', scale: 0.95, filter: 'none' },
+        {
+          translate: `${-n}px 2px`,
+          scale: 1.03,
+          filter: `brightness(1.7) drop-shadow(${n}px 0 0 #ff2038) drop-shadow(${-n}px 0 0 #27d6ee)`,
+          offset: 0.25,
+        },
+        {
+          translate: `${n * 0.7}px -1px`,
+          scale: 1.01,
+          filter: `brightness(1.2) drop-shadow(${-n * 0.6}px 0 0 #ff2038) drop-shadow(${n * 0.6}px 0 0 #27d6ee)`,
+          offset: 0.55,
+        },
+        { translate: '0 0', scale: 1, filter: 'none' },
+      ],
+      { duration: 240 },
+    );
+    if (!ev_.clientX && !ev_.clientY) return;
+    const f = document.createElement('div');
+    f.className = 'flare';
+    f.style.cssText = `left:${ev_.clientX}px;top:${ev_.clientY}px;rotate:${(Math.random() - 0.5) * 16}deg`;
+    document.body.append(f);
+    f.onanimationend = () => f.remove();
+  },
+  { capture: true },
+);
+// the status line jumps when it changes
+let wasMsg = '';
+new MutationObserver(() => {
+  const m = $('msg');
+  if (m.textContent === wasMsg || calm) return;
+  wasMsg = m.textContent;
+  m.animate(
+    [
+      { transform: 'translateX(-26px) skewX(-24deg)', opacity: 0 },
+      { transform: 'translateX(5px) skewX(7deg)', opacity: 1, offset: 0.6 },
+      { transform: 'none', opacity: 1 },
+    ],
+    { duration: 230, easing: 'ease-out' },
+  );
+}).observe($('msg'), { childList: true, characterData: true, subtree: true });
 
 // page backdrop
 const bgc = $('bg'),
@@ -4051,6 +4635,7 @@ const lib = () =>
         document.head.append(s);
       });
 function pane(t, b, f) {
+  unshut($('net'));
   $('net').hidden = false;
   $('np').textContent = t;
   $('nb').hidden = !b;
@@ -4262,8 +4847,7 @@ async function start(color, o) {
   k.on = true;
   k.mine = k.theirs = false;
   k.q = [];
-  $('net').hidden = true;
-  begin({ ...o, side: color });
+  cut(() => begin({ ...o, side: color }), { now: true });
 }
 function pump() {
   if (!net?.on || busy || over || menu || game.turn() === me || !net.q.length) return;
@@ -4332,8 +4916,8 @@ const DEMO = {
   'knight sac': ['n', 'g5', 'f7', 'r1bqr1k1/ppp2ppp/3p4/6N1/8/8/PPP2PPP/3Q2K1 w - - 0 1'],
   checkmate: ['', 'h5', 'f7', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4'],
 };
-$('testB').onclick = () => {
-  audioOn();
+$('testB').onclick = () => cut(tryEdits, { from: $('testB'), k: 'wn' });
+function tryEdits() {
   reset();
   rush = false;
   run = null;
@@ -4342,9 +4926,9 @@ $('testB').onclick = () => {
   game = new Chess(DEMO.checkmate[3]);
   enter('every edit');
   menu = demo = true;
-  $('sett').hidden = $('info').hidden = $('moves').hidden = $('keys').hidden = true;
+  $('info').hidden = $('moves').hidden = $('keys').hidden = true;
   $('list').hidden = false;
-};
+}
 $('list').innerHTML = Object.keys(DEMO)
   .map((k) => `<button data-k="${k}">${k}</button>`)
   .join('');
@@ -4481,7 +5065,7 @@ function drawRec() {
   rx.fillText(wm.toUpperCase(), 360, 1120);
 }
 $('vx').onclick = () => {
-  $('clipS').hidden = true;
+  shut($('clipS'));
   $('vid').pause();
   showEnd();
 };
@@ -4555,6 +5139,7 @@ const load2 = () =>
     }
     ready = true;
     resize();
+    grabRest();
   });
 (async () => {
   front();
@@ -4579,9 +5164,13 @@ const load2 = () =>
       : `someone got ${n} in a row.`) + ' same boards, same order.',
     'go',
     () => {
-      $('net').hidden = true;
-      $('nh').textContent = 'play a friend';
-      startRun(secs ? 'timed' : 'streak', { seed, beat: +n, secs: +secs || 0 });
+      cut(
+        () => {
+          $('nh').textContent = 'play a friend';
+          startRun(secs ? 'timed' : 'streak', { seed, beat: +n, secs: +secs || 0 });
+        },
+        { from: $('nb'), k: 'wq' },
+      );
     },
   );
 })();

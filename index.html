@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
-    <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
@@ -34,7 +34,7 @@
       </button>
       <div class="tiles">
         <button id="rush" disabled><img src="wq.svg" alt="" /><b>mate streak</b><em id="rInfo">loading</em></button>
-        <button id="bots"><img src="wn.svg" alt="" /><b>play a bot</b><em>they talk back</em></button>
+        <button id="bots"><i class="fc" aria-hidden="true"></i><b>play a bot</b><em>they talk back</em></button>
         <button id="friend"><img src="wk.svg" alt="" /><b>play a friend</b><em>send them a link</em></button>
         <button id="cut"><img src="wb.svg" alt="" /><b>your games</b><em>review it, make edits</em></button>
       </div>
@@ -80,9 +80,13 @@
 
     <div id="stage" aria-hidden="true"><canvas id="cv"></canvas><div id="cap"></div></div>
 
+    <canvas id="wipe" aria-hidden="true" hidden></canvas>
+    <div id="vs" role="status" hidden></div>
+
     <section class="sheet low" id="end" hidden>
       <div class="card">
         <h2 id="eh"></h2>
+        <div id="bye" hidden></div>
         <p id="ep"></p>
         <p id="rank"></p>
         <button class="big" id="again">again</button>
@@ -172,6 +176,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=2"></script>
+    <script type="module" src="game.js?v=3"></script>
   </body>
 </html>
