@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <style id="men"></style>
-    <link rel="stylesheet" href="style.css?v=19" />
+    <link rel="stylesheet" href="style.css?v=20" />
     <script>
       try {
         if (sessionStorage.getItem('phonkmate.seen') || sessionStorage.getItem('phonkmate.call') || localStorage.getItem('phonkmate.intro') === '0') document.documentElement.classList.add('nointro');
@@ -98,7 +98,7 @@
       <div><b id="gName"></b><span id="gWhat"></span></div>
       <button id="gUse">use it</button><button id="gX" aria-label="Close">x</button>
     </div>
-    <button id="intro" aria-label="Phonkmate. Tap to start"><canvas></canvas><span>tap to start</span></button>
+    <button id="intro" aria-label="Phonkmate. Tap to start"><canvas></canvas><span>tap to start</span><small>flashing lights, loud phonk</small></button>
     <div id="vs" role="status" hidden></div>
     <div id="gaze" aria-hidden="true" hidden></div>
 
@@ -229,6 +229,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=19"></script>
+    <script type="module" src="game.js?v=20"></script>
   </body>
 </html>

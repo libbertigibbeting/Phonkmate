@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=19';
-import { face } from './faces.js?v=19';
-import { PIECES, NANNY } from './pieces.js?v=19';
+import { BOTS } from './bots.js?v=20';
+import { face } from './faces.js?v=20';
+import { PIECES, NANNY } from './pieces.js?v=20';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -157,7 +157,7 @@ const CUE = {
     s3: [1.969, 123.15],
     s4: [1.969, 123.15],
     menu: [0.1, 123.15],
-    intro: [0, 123.15],
+    intro: [0, 140],
   },
   FILES = [
     'intro',
@@ -179,7 +179,7 @@ const CUE = {
   ];
 const LATER = ['mate2', 'mate3', 'mate4', 'mate5', 'mate6'];
 const grab = (f) =>
-  fetch(f + '.mp3?v=5')
+  fetch(f + '.mp3?v=6')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
 const raw = Object.fromEntries(FILES.filter((f) => !LATER.includes(f)).map((f) => [f, grab(f)]));
@@ -6728,8 +6728,9 @@ const io = $('intro'),
 function opening(now) {
   const again = now === true,
     BEAT = 60 / CUE.intro[1],
-    DROP = 4 * BEAT,
-    FLY = DROP + 3 * BEAT,
+    DROP = 6 * BEAT,
+    LOGO = DROP + 12 * BEAT,
+    FLY = LOGO + 4 * BEAT,
     END = FLY + 0.55,
     home = $('home');
   let t0 = 0,
@@ -6753,18 +6754,412 @@ function opening(now) {
   };
   const face_ = (k, x, y, s, rot, al) => {
     const keep = g;
-    g = ix;
+    g = X;
     eyes(k, x, y, s, rot, al);
     g = keep;
   };
-  function slab(w, h, y, th, lean, col) {
-    ix.fillStyle = col;
-    ix.beginPath();
-    ix.moveTo(-9, y + lean);
-    ix.lineTo(w + 9, y - lean);
-    ix.lineTo(w + 9, y - lean + th);
-    ix.lineTo(-9, y + lean + th);
-    ix.fill();
+  let X = ix;
+  // ---- the lens: draw on g, push it through the edit shader, copy it over
+  function lens() {
+    resize();
+    for (const k in fx) if (!['t', 'hu', 'th'].includes(k)) fx[k] = 0;
+    fx.t = (performance.now() / 1000) % 97;
+    is3 = false;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+  function themed(w, h, f) {
+    g.save();
+    g.scale(W / w, H / h);
+    X = g;
+    f();
+    X = ix;
+    g.restore();
+  }
+  function develop(w, h) {
+    post();
+    ix.drawImage(cv, 0, 0, w, h);
+  }
+  // a game that never happened. the knight is about to end it
+  let cast_ = null;
+  function cast() {
+    if (cast_) return cast_;
+    const at = (q) => ({ x: q.charCodeAt(0) - 96.5, y: 8.5 - q[1] }),
+      men = [];
+    for (const row of new Chess('r2q1r1k/pb1n2pp/1p2p3/3pN3/3P4/1BP1P3/P4PPP/R2Q1RK1 w - - 0 1').board())
+      for (const c of row) if (c) men.push({ k: c.color + c.type, ...at(c.square) });
+    const a = at('e5'),
+      b = at('f7'),
+      pa = men.find((m) => m.x === a.x && m.y === a.y),
+      pv = men.find((m) => m.k === 'bk');
+    cast_ = {
+      men,
+      pa,
+      pv,
+      gone: null,
+      a,
+      b,
+      v: { x: pv.x, y: pv.y },
+      dx: 0.7,
+      dy: -0.7,
+      sg: 1,
+      seed: 12.4,
+      cr: crackPaths(12.4),
+      t: 0,
+      L: 0,
+      beat: BEAT,
+      bars: 1,
+      mate: true,
+      good: true,
+      lv: 4,
+      k: 0,
+      fork: null,
+      from: { x: a.x, y: a.y, up: 0 },
+    };
+    for (const q of ['wn', 'bk']) tint(q, '#ff1626', 90);
+    prep3(cast_);
+    return cast_;
+  }
+  const RED3 = [1, 0.05, 0.1],
+    crowd = (i) => ['bp', 'br', 'bb', 'bn', 'bq', 'bp', 'br', 'bp'][(rs(i * 1.7) * 8) | 0];
+  // low and fast between two rows of them, all turning to look
+  function aisle(q, e) {
+    const z = mix(15, 1.4, q ** 1.5),
+      c = {
+        fov: 1.2 - q * 0.3,
+        x: 4 + Math.sin(q * 9) * 0.25,
+        y: 0.42 + 0.25 * (1 - q),
+        z,
+        az: Math.sin(q * 7) * 0.12,
+        el: 0.1 + 0.12 * (1 - q),
+        r: Math.sin(q * 11) * 0.13,
+        d: 2.4,
+      };
+    for (let i = 0; i < 20; i++)
+      for (let x = 1; x < 7; x++)
+        slab(
+          x + 0.005,
+          0,
+          i - 2,
+          0.99,
+          0.4,
+          0.99,
+          ((x + i) % 2 ? cDK : cLT).map((v) => v * 0.42),
+        );
+    for (let i = 0; i < 16; i++)
+      for (const m of [-1, 1]) {
+        const zz = 1.5 + i,
+          near = clamp(1 - (zz - z + 1) / 7),
+          up = back(clamp(near * 3.5));
+        card(4 + m * (0.86 + 0.08 * Math.sin(i * 3)), 0, zz, {
+          l: LY(crowd(i * 2 + (m > 0))),
+          pop: up,
+          yaw: m * -0.35 * near,
+          s: 1.25,
+          tc: RED3,
+          ta: i % 2 ? 0.75 : 0,
+          edge: [0.75, 0.03, 0.07],
+        });
+        // two hot dots on each of them
+        if (up > 0.7 && !((i * 2 + (m > 0)) % 3))
+          card(4 + m * 0.83, 0.06, zz + 0.1, { l: 13, s: 0.9, n: 1, tc: RED3, ta: 0.35, list: G3.g });
+      }
+    beam(4, 16, 4, 0.8, 1, 0.03, 0.1, [1, 0.05, 0.08]);
+    atk3(e, 4, 0, 0.5, { s: 1.5 + q * 0.5, glow: 0.5 + q * 0.8, yaw: Math.sin(q * 20) * 0.1 });
+    return [c, [0.1, 0.004, 0.014], 0.075];
+  }
+  // everything on the board gets pulled around him
+  function vortex(q, kick, T, e) {
+    const c = {
+      fov: 1.05,
+      x: 0,
+      y: 1.5,
+      z: 0,
+      az: -T * 1.9,
+      el: 0.35 - q * 0.55,
+      r: q * 1.3 - 0.5,
+      d: (6.2 - 3 * q) * pf(),
+    };
+    for (let i = 0; i < 54; i++) {
+      const a = i * 2.399 + T * (7 - i * 0.07),
+        R = 1.5 + i * 0.065 - kick * 0.35,
+        y = ((i * 0.37 + T * 3.2) % 6.4) - 1.6;
+      card(Math.cos(a) * R, y, Math.sin(a) * R, {
+        l: LY((i % 4 ? 'b' : 'w') + 'pnbrq'[i % 5]),
+        yaw: -a + 1.57,
+        roll: a * 1.5 + i,
+        pitch: Math.sin(T * 6 + i) * 0.8,
+        s: 0.95,
+        n: 3,
+        edge: [0.25, 0.02, 0.04],
+        ta: i % 4 ? 0.15 : 0,
+      });
+    }
+    atk3(e, 0, 0.55, -0.4, { yaw: c.az, s: 2.1 + kick * 0.35, glow: 1.2, n: 14, th: 0.3 });
+    return [c, [0.72, 0.01, 0.05], 0.035];
+  }
+  // a wall of them, and the beat goes through it
+  function wall(q, kick, T, e) {
+    const c = {
+      fov: 0.95,
+      x: mix(-0.9, 0.35, q),
+      y: mix(1.7, 2.5, q),
+      z: 0,
+      az: mix(-0.95, 0.5, q),
+      el: mix(-0.25, 0.18, q),
+      r: mix(0.5, -0.16, q),
+      d: mix(3.2, 6.6, q) * pf(),
+    };
+    for (let y = -4; y < 7; y++)
+      for (let x = -6; x < 7; x++) {
+        const d = Math.hypot(x, y - 2),
+          w = Math.exp(-((d - ((T * 11) % 9)) ** 2) * 0.7),
+          me_ = x === 0 && y === 2;
+        if (me_) continue;
+        card(x * 1.02, y * 1.02, w * 1.5, {
+          l: LY(crowd(x * 13 + y * 7 + 90)),
+          s: 1 + w * 0.35,
+          roll: w * 0.5 * (x % 2 ? 1 : -1),
+          n: 3,
+          tc: w > 0.25 ? [1, 0.06, 0.12] : [0, 0, 0],
+          ta: w > 0.25 ? 0.75 : 0.45,
+          edge: [0.3, 0.01, 0.04],
+        });
+      }
+    atk3(e, 0, 2.05, 0.6 + kick * 0.9, { s: 1.9 + kick * 0.3, glow: 1.3, n: 14 });
+    return [c, [0.02, 0, 0.01], 0.05];
+  }
+  // down the throat
+  function tube(q, T, e) {
+    const c = { fov: 1.5 - q * 0.5, x: 0, y: 0, z: 0, az: 0, el: 0, r: T * 2.6, d: 0.5 };
+    for (let k = 0; k < 15; k++) {
+      const z = -(((k * 1.5 - q * q * 34) % 22.5) + 22.5) % 22.5;
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * TAU + k * 0.35;
+        card(Math.cos(a) * 2.1, Math.sin(a) * 2.1 - 0.3, z, {
+          l: LY(crowd(k * 9 + i)),
+          roll: a - 1.57,
+          s: 1.35,
+          n: 2,
+          tc: k % 2 ? RED3 : [0, 0, 0],
+          ta: k % 2 ? 0.8 : 0.2,
+          edge: [0.4, 0.02, 0.05],
+        });
+      }
+    }
+    const near = -20 + q * q * 19.1;
+    card(0, -0.95, near, { l: 12, s: 2.3, n: 8, th: 0.3, edge: [0.9, 0.03, 0.08] });
+    card(0, -1.3, near + 0.2, { l: 13, s: 3.6, n: 1, tc: RED3, ta: 1, list: G3.g });
+    return [c, [0.01, 0, 0.005], 0.06];
+  }
+  // one letter, as big as it goes
+  function letter(ch, q, n) {
+    const A = n < 7 ? ['#0b090a', '#ff1a28', '#ffffff'] : ['#d91524', '#0b090a', '#ffffff'],
+      sw = n % 2 ? 1 : -1;
+    g.fillStyle = A[0];
+    g.fillRect(0, 0, W, H);
+    lines(W / 2, H / 2, A[1] + '30', n * 7 + ((q * 3) | 0), 0.2, 44);
+    g.save();
+    g.translate(W / 2, H * 0.5);
+    g.rotate(sw * (0.1 - q * 0.05));
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.font = `200px ${skin.font},Impact,sans-serif`;
+    const k =
+      Math.min((W * 0.98) / g.measureText(ch).width, (H * 0.8) / 200) *
+      (0.7 * Math.exp(-q * 13) + 0.8 + q * 0.08);
+    g.scale(k, k);
+    for (let i = 5; i > 0; i--) {
+      g.save();
+      const o = 1 + i * (0.1 + q * 0.22);
+      g.scale(o, o);
+      g.strokeStyle = A[1];
+      g.globalAlpha = 0.75 - i * 0.12;
+      g.lineWidth = 3.5;
+      g.strokeText(ch, 0, 8);
+      g.restore();
+    }
+    g.fillStyle = A[2];
+    g.fillText(ch, sw * 9, 15);
+    g.fillStyle = A[1];
+    g.fillText(ch, 0, 8);
+    g.restore();
+  }
+  // eight of him, folded
+  function kalei(q, T) {
+    const R = Math.hypot(W, H) * 0.62,
+      s = Math.min(W, H) * (0.95 + q * 0.35);
+    wash('#0a0002');
+    for (let i = 0; i < 8; i++) {
+      g.save();
+      g.translate(W / 2, H / 2);
+      g.rotate((i / 8) * TAU + T * 1.4);
+      if (i % 2) g.scale(-1, 1);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(-TAU / 15.9) * R, Math.sin(-TAU / 15.9) * R);
+      g.lineTo(Math.cos(TAU / 15.9) * R, Math.sin(TAU / 15.9) * R);
+      g.closePath();
+      g.clip();
+      g.fillStyle = i % 2 ? '#d90c1b' : '#14060a';
+      g.fillRect(-R, -R, R * 2, R * 2);
+      const x = s * (0.52 - q * 0.2),
+        y = Math.sin(T * 5) * s * 0.08;
+      put(tint('wn', i % 2 ? '#000000' : '#ff1626'), x + s * 0.03, y, s, 0.5 + T);
+      put(IM.wn, x, y, s, 0.5 + T);
+      eyes('wn', x, y, s, 0.5 + T, 1.2);
+      g.restore();
+    }
+  }
+  const CUTS = [
+    // from, length, what
+    [0, 1.5, 'slam'],
+    [1.5, 0.25, 'P'],
+    [1.75, 0.25, 'H'],
+    [2, 0.25, 'O'],
+    [2.25, 0.25, 'N'],
+    [2.5, 0.5, 'K'],
+    [3, 1, 'orbit'],
+    [4, 1, 'vortex'],
+    [5, 0.5, 'impact'],
+    [5.5, 0.5, 'kalei'],
+    [6, 1, 'eq'],
+    [7, 0.25, 'M'],
+    [7.25, 0.25, 'A'],
+    [7.5, 0.25, 'T'],
+    [7.75, 0.25, 'E'],
+    [8, 1, 'wall'],
+    [9, 0.5, 'tunnel'],
+    [9.5, 0.5, 'fly'],
+    [10, 1, 'fall'],
+    [11, 1, 'tube'],
+  ];
+  function montage(t, w, h) {
+    const B = t / BEAT - 6,
+      e = cast();
+    lens();
+    const draw3 = ([c, bg, fog], kick = 0) => {
+      c.x += Math.sin(t * 97) * 0.06 * kick;
+      c.y += Math.sin(t * 83) * 0.05 * kick;
+      c.d *= 1 - kick * 0.12;
+      G3.draw(c, bg, fog);
+      is3 = true;
+    };
+    const mine_ = skin.hue || STYLES.find((x) => x.id === store.get('style') && x.need <= best)?.hue || 0;
+    fx.hu = (mine_ * Math.PI) / 180;
+    if (B < -3) {
+      const q = (B + 6) / 3,
+        ph = (B + 6) % 1,
+        kick = Math.exp(-ph * 6);
+      if (G3) draw3(aisle(q, e), kick * 0.5);
+      else themed(w, h, () => shot(0, q, w, h));
+      fx.bl = 0.3;
+      fx.zm = 0.1 + q * 0.45;
+      fx.ab = 0.002 + kick * 0.008 + q * 0.006;
+      fx.fl = q > 0.94 ? (q - 0.94) * 12 : 0;
+    } else if (B < -1) {
+      // faces, twice as fast, then twice as fast again
+      const k = B + 3,
+        n = k < 1 ? (k * 2) | 0 : 2 + (((k - 1) * 4) | 0),
+        q = k < 1 ? (k * 2) % 1 : ((k - 1) * 4) % 1;
+      fx.hu = 0;
+      themed(w, h, () => shot(n % 4, q, w, h));
+      fx.gm = fx.iv = n === 1 ? 1 : 0;
+      fx.zm = Math.exp(-q * 5) * 0.7;
+      fx.ab = 0.004 + Math.exp(-q * 4) * 0.02;
+      fx.gl = n > 2 ? 0.7 : 0;
+      fx.fl = k < 1 ? Math.exp(-q * 12) * 0.4 : 0;
+    } else if (B < 0) {
+      const q = (B + 1) / 0.74;
+      fx.hu = 0;
+      g.fillStyle = skin.pal[0];
+      g.fillRect(0, 0, W, H);
+      if (q < 1) themed(w, h, () => eye(clamp(q), w, h));
+      fx.zm = q * 0.5;
+      fx.ab = q * 0.02;
+      fx.sx = Math.sin(t * 90) * 0.006 * q;
+    } else {
+      const n = CUTS.findLastIndex((c) => B >= c[0]),
+        [from, len, what] = CUTS[n],
+        ct = (B - from) * BEAT,
+        cu = clamp((B - from) / len),
+        ph = B % 1,
+        kick = Math.exp(-ph * 6),
+        pop = Math.exp(-cu * len * 7),
+        f = vel(cu),
+        out_ = clamp((cu - 0.8) / 0.2) ** 2;
+      e.t = ct;
+      e.k = n;
+      e.seed = 12.4 + n * 1.7;
+      e.sg = n % 2 ? -1 : 1;
+      const S_ = (d3, t_ = ct) => {
+        if (!G3) {
+          SHOT[FLAT[d3] || 'hero'](e, t_, f, n);
+          return;
+        }
+        draw3(S3[d3](e, t_, f, kick), kick);
+      };
+      g.save();
+      g.translate(W / 2, H / 2);
+      const z = 1.08 + kick * 0.09 + out_ * 0.5,
+        ro = (n % 2 ? 1 : -1) * (0.05 * (f - 0.4) + out_ * 0.12);
+      g.scale(z, z);
+      g.rotate(ro);
+      g.translate(-W / 2, -H / 2);
+      if (what.length === 1) letter(what, cu, n);
+      else if (what === 'slam') S_('slam3', ct);
+      else if (what === 'orbit') S_('orbit3');
+      else if (what === 'eq' && G3) {
+        const v = S3.eq3(e, ct, f, kick);
+        v[0].x = mix(v[0].x, e.b.x, 0.8);
+        v[0].z = mix(v[0].z, e.b.y, 0.8);
+        v[0].d *= 0.62;
+        draw3(v, kick);
+      } else if (what === 'fly') S_('fly3');
+      else if (what === 'fall') S_('fall3', ct * 1.9);
+      else if (what === 'vortex' && G3) draw3(vortex(f, kick, ct, e), kick);
+      else if (what === 'wall' && G3) draw3(wall(f, kick, ct, e), kick);
+      else if (what === 'tube' && G3) draw3(tube(cu, ct, e), 0);
+      else if (what === 'kalei' || !G3) kalei(f, ct);
+      else SHOT[what](e, ct, f, n);
+      g.restore();
+      const word = what.length === 1;
+      fx.gm = { orbit: 0, vortex: 3, eq: 0, wall: 3, fall: 2, fly: 3 }[what] || 0;
+      fx.bl = word || what === 'impact' ? 0 : 0.28;
+      fx.ab = 0.002 + pop * (word ? 0.03 : 0.022) + kick * 0.005;
+      fx.zm = Math.max(pop * (n ? 0.5 : 0.95), out_ * 0.8, what === 'tube' ? cu * 0.5 : 0);
+      fx.sx = Math.sin(t * 97) * (n ? 0.012 : 0.034) * pop;
+      fx.sy = Math.sin(t * 83 + 1) * (n ? 0.012 : 0.034) * pop;
+      fx.gl = ['vortex', 'kalei', 'wall', 'fly'].includes(what) && cu < 0.22 ? 1 : word && n % 2 ? 0.45 : 0;
+      fx.iv =
+        (what === 'orbit' && cu > 0.45 && cu < 0.6) ||
+        (what === 'eq' && cu > 0.7 && cu < 0.82) ||
+        (what === 'fall' && cu < 0.12)
+          ? 1
+          : 0;
+      fx.fl = n === 0 ? Math.exp(-ct * 15) : word ? 0 : Math.exp(-ct * 22) * 0.45;
+      // dead stop before the logo
+      if (B > 11.74) {
+        is3 = false;
+        g.fillStyle = skin.pal[0];
+        g.fillRect(0, 0, W, H);
+        fx.hu = 0;
+        themed(w, h, () => eye(clamp((B - 11.74) * 5) * 0.62, w, h));
+        fx.zm = fx.ab = fx.fl = 0;
+      }
+    }
+    develop(w, h);
+  }
+  function slab_(w, h, y, th, lean, col) {
+    X.fillStyle = col;
+    X.beginPath();
+    X.moveTo(-9, y + lean);
+    X.lineTo(w + 9, y - lean);
+    X.lineTo(w + 9, y - lean + th);
+    X.lineTo(-9, y + lean + th);
+    X.fill();
   }
   function shot(n, q, w, h) {
     const k = ['wp', 'bb', 'wr', 'bq'][n],
@@ -6777,18 +7172,18 @@ function opening(now) {
       x = w / 2 + side_ * w * (0.07 - q * 0.1),
       y = h * (0.53 - q * 0.02),
       rot = side_ * (0.13 - q * 0.07);
-    ix.fillStyle = hot ? red : pal[0];
-    ix.fillRect(0, 0, w, h);
-    slab(w, h, h * (0.3 + 0.1 * n - q * 0.07), h * 0.2, side_ * h * 0.14, hot ? pal[0] : pal[1]);
-    slab(w, h, h * (0.62 - 0.05 * n + q * 0.05), h * 0.09, side_ * h * 0.14, hot ? pal[3] : pal[3]);
-    ix.save();
-    ix.translate(x, y);
-    ix.rotate(rot);
-    const put_ = (im, dx, dy, z) => ix.drawImage(im, dx - z / 2, dy - z / 2, z, z);
+    X.fillStyle = hot ? red : pal[0];
+    X.fillRect(0, 0, w, h);
+    slab_(w, h, h * (0.3 + 0.1 * n - q * 0.07), h * 0.2, side_ * h * 0.14, hot ? pal[0] : pal[1]);
+    slab_(w, h, h * (0.62 - 0.05 * n + q * 0.05), h * 0.09, side_ * h * 0.14, hot ? pal[3] : pal[3]);
+    X.save();
+    X.translate(x, y);
+    X.rotate(rot);
+    const put_ = (im, dx, dy, z) => X.drawImage(im, dx - z / 2, dy - z / 2, z, z);
     put_(tint(k, hot ? pal[0] : red), side_ * sz * 0.055, sz * 0.02, sz);
     put_(tint(k, '#ffffff'), 0, 0, sz * 1.025);
     put_(IM[k], 0, 0, sz);
-    ix.restore();
+    X.restore();
     face_(k, x, y, sz, rot, 1.1);
   }
   function eye(q, w, h, al = 1) {
@@ -6796,125 +7191,153 @@ function opening(now) {
       open = clamp(q * 1.35) ** 1.3,
       red = redNow(),
       glow_ = (x, R, a) => {
-        const k = ix.createRadialGradient(x, 0, 0, x, 0, R);
+        const k = X.createRadialGradient(x, 0, 0, x, 0, R);
         k.addColorStop(0, red + a);
         k.addColorStop(1, red + '00');
-        ix.fillStyle = k;
-        ix.fillRect(x - R, -R, R * 2, R * 2);
+        X.fillStyle = k;
+        X.fillRect(x - R, -R, R * 2, R * 2);
       };
-    ix.save();
-    ix.translate(w / 2, h * 0.45);
-    ix.globalAlpha = al;
+    X.save();
+    X.translate(w / 2, h * 0.45);
+    X.globalAlpha = al;
     for (const m of [-1, 1]) {
       const x = m * s * 0.085;
       glow_(x, s * 0.16, '77');
       // the streak
-      ix.fillStyle = red;
+      X.fillStyle = red;
       const L = s * (0.07 + 0.3 * q * q),
         T = s * 0.0022;
-      ix.beginPath();
-      ix.moveTo(x - L, 0);
-      ix.lineTo(x, -T);
-      ix.lineTo(x + L, 0);
-      ix.lineTo(x, T);
-      ix.fill();
-      ix.save();
-      ix.translate(x, 0);
-      ix.scale(-m * s, s * (0.05 + open * 0.95));
-      ix.beginPath();
-      ix.moveTo(-0.045, -0.032);
-      ix.quadraticCurveTo(0.012, -0.018, 0.045, 0.02);
-      ix.quadraticCurveTo(-0.02, 0.034, -0.045, -0.032);
-      ix.fill();
-      ix.fillStyle = '#fff';
-      ix.beginPath();
-      ix.arc(-0.006, 0.002, 0.0078, 0, TAU);
-      ix.fill();
-      ix.restore();
+      X.beginPath();
+      X.moveTo(x - L, 0);
+      X.lineTo(x, -T);
+      X.lineTo(x + L, 0);
+      X.lineTo(x, T);
+      X.fill();
+      X.save();
+      X.translate(x, 0);
+      X.scale(-m * s, s * (0.05 + open * 0.95));
+      X.beginPath();
+      X.moveTo(-0.045, -0.032);
+      X.quadraticCurveTo(0.012, -0.018, 0.045, 0.02);
+      X.quadraticCurveTo(-0.02, 0.034, -0.045, -0.032);
+      X.fill();
+      X.fillStyle = '#fff';
+      X.beginPath();
+      X.arc(-0.006, 0.002, 0.0078, 0, TAU);
+      X.fill();
+      X.restore();
     }
-    ix.restore();
+    X.restore();
   }
   // where the logo sits, big in the middle or small up in the corner
   function lockup(t, w, h, u) {
     const red = redNow(),
       col = ink(),
-      q = clamp((t - DROP) / 0.16),
-      beat = Math.max(0, (t - DROP) / BEAT),
+      q = clamp((t - LOGO) / 0.16),
+      beat = Math.max(0, (t - LOGO) / BEAT),
       pulse = Math.exp(-(beat % 1) * 5) * (beat < 3.2 ? 1 : 0),
       e = u * u * (3 - 2 * u),
       hs = Math.min(w * 0.56, h * 0.36),
       A = spot.a,
       B = spot.b,
       big = 1 + (1 - outQ(q)) * 2.2,
-      shake = calm ? 0 : Math.exp(-(t - DROP) * 9) * hs * 0.07,
+      shake = calm ? 0 : Math.exp(-(t - LOGO) * 9) * hs * 0.07,
       hx = mix(w / 2, A.left + A.width / 2, e) + (Math.random() - 0.5) * shake,
       hy = mix(h * 0.4, A.top + A.height / 2, e) + (Math.random() - 0.5) * shake,
       s = (mix(hs, A.height, e) / 102) * big * (1 + pulse * 0.05 * (1 - u));
-    ix.save();
-    ix.translate(hx, hy);
-    ix.rotate(mix(Math.sin(t * 1.3) * 0.02, -0.06, e) + (1 - q) * -0.25);
-    ix.scale(s, s);
-    ix.translate(-55, -49);
+    X.save();
+    X.translate(hx, hy);
+    X.rotate(mix(Math.sin(t * 1.3) * 0.02, -0.06, e) + (1 - q) * -0.25);
+    X.scale(s, s);
+    X.translate(-55, -49);
     if (u < 1) {
       // thrown back a bit, in red
-      ix.save();
-      ix.translate(7 * (1 - u) + pulse * 5, 2);
-      ix.globalAlpha = 1 - u;
-      ix.fillStyle = skin.font === 'Ink' ? red : skin.pal[3];
-      ix.fill(HORSE);
-      ix.restore();
+      X.save();
+      X.translate(7 * (1 - u) + pulse * 5, 2);
+      X.globalAlpha = 1 - u;
+      X.fillStyle = skin.font === 'Ink' ? red : skin.pal[3];
+      X.fill(HORSE);
+      X.restore();
     }
-    ix.fillStyle = col;
-    ix.fill(HORSE);
-    ix.fillStyle = red;
+    X.fillStyle = col;
+    X.fill(HORSE);
+    X.fillStyle = red;
     BARS.forEach((p, i) => {
-      const k = clamp((t - DROP - 0.05 - i * 0.045) / 0.2);
+      const k = clamp((t - LOGO - 0.05 - i * 0.045) / 0.2);
       if (!k) return;
       const x0 = [60, 71, 78, 79, 79][i],
         sw = kickOut(k, 3.4) * (1 + (1 - u) * 0.16 * Math.sin(t * (11 + i * 2.3) + i * 2));
-      ix.save();
-      ix.translate(x0, 0);
-      ix.scale(Math.max(0.01, sw), 1);
-      ix.translate(-x0, 0);
-      ix.fill(p);
-      ix.restore();
+      X.save();
+      X.translate(x0, 0);
+      X.scale(Math.max(0.01, sw), 1);
+      X.translate(-x0, 0);
+      X.fill(p);
+      X.restore();
     });
-    ix.fill(GLARE);
-    ix.restore();
+    X.fill(GLARE);
+    X.restore();
     // letters, one after another
     const word = 'PHONKMATE',
       fs = 100;
-    ix.font = `${fs}px ${skin.font},Impact,sans-serif`;
-    const full = ix.measureText(word).width,
+    X.font = `${fs}px ${skin.font},Impact,sans-serif`;
+    const full = X.measureText(word).width,
       z = mix(Math.min(w * 0.86, h * 0.95) / full, B.width / full, e),
       wx_ = mix(w / 2, B.left + B.width / 2, e),
       wy = mix(h * 0.4 + hs * 0.78, B.top + B.height / 2, e);
-    ix.save();
-    ix.translate(wx_, wy);
-    ix.rotate(mix(-0.05, -0.052, e));
-    ix.scale(z * (1 + pulse * 0.04 * (1 - u)), z * (1 + pulse * 0.04 * (1 - u)));
-    ix.textBaseline = 'middle';
-    ix.textAlign = 'left';
+    X.save();
+    X.translate(wx_, wy);
+    X.rotate(mix(-0.05, -0.052, e));
+    X.scale(z * (1 + pulse * 0.04 * (1 - u)), z * (1 + pulse * 0.04 * (1 - u)));
+    X.textBaseline = 'middle';
+    X.textAlign = 'left';
     let x = -full / 2;
     [...word].forEach((c, i) => {
-      const k = clamp((t - DROP - 0.16 - i * 0.032) / 0.13),
-        cw = ix.measureText(c).width;
+      const k = clamp((t - LOGO - 0.16 - i * 0.032) / 0.13),
+        cw = X.measureText(c).width;
       if (k) {
         const d = (1 - outQ(k)) * 1.9 + 1,
           o = 3 + (1 - k) * 20 + pulse * 5 * (1 - u);
-        ix.save();
-        ix.translate(x + cw / 2, 0);
-        ix.scale(d, d);
-        ix.globalAlpha = Math.min(1, k * 2);
-        ix.fillStyle = red;
-        ix.fillText(c, -cw / 2 + o, o);
-        ix.fillStyle = col;
-        ix.fillText(c, -cw / 2, 0);
-        ix.restore();
+        X.save();
+        X.translate(x + cw / 2, 0);
+        X.scale(d, d);
+        X.globalAlpha = Math.min(1, k * 2);
+        X.fillStyle = red;
+        X.fillText(c, -cw / 2 + o, o);
+        X.fillStyle = col;
+        X.fillText(c, -cw / 2, 0);
+        X.restore();
       }
       x += cw;
     });
-    ix.restore();
+    X.restore();
+  }
+  function rays_(T, w, h) {
+    const pal = skin.pal;
+    // blades of light from behind the horse
+    const R = Math.hypot(w, h),
+      beat = T / BEAT,
+      pl = Math.exp(-(beat % 1) * 4);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * TAU + T * 0.22 + rs(i) * 0.1,
+        q = 0.028 + rs(i * 3) * 0.05 + pl * 0.02,
+        n = Math.min(w, h) * (0.2 - pl * 0.06);
+      X.fillStyle = pal[i % 3 === 0 ? 2 : 1];
+      if (skin.font === 'Ink') X.fillStyle = skin.dark ? '#332e2f' : '#d8d1c0';
+      X.beginPath();
+      X.moveTo(w / 2 + Math.cos(a) * n, h * 0.42 + Math.sin(a) * n);
+      X.lineTo(w / 2 + Math.cos(a - q) * R, h * 0.42 + Math.sin(a - q) * R);
+      X.lineTo(w / 2 + Math.cos(a + q) * R, h * 0.42 + Math.sin(a + q) * R);
+      X.fill();
+    }
+    // shockwave
+    const sw = clamp(T / 0.5);
+    if (sw < 1) {
+      X.strokeStyle = redNow();
+      X.lineWidth = Math.min(w, h) * 0.13 * (1 - sw);
+      X.beginPath();
+      X.arc(w / 2, h * 0.42, outQ(sw) * R * 0.6, 0, TAU);
+      X.stroke();
+    }
   }
   function paint(t) {
     const d = Math.min(devicePixelRatio || 1, 2),
@@ -6937,22 +7360,43 @@ function opening(now) {
       eye(lid, w, h, 0.85);
       return;
     }
-    if (t < DROP) {
-      const b = t / BEAT;
-      if (b < 3.5 && !calm) {
-        shot(Math.min(3, b | 0), b >= 3 ? (b - 3) * 2 : b % 1, w, h);
-        const fl = Math.exp(-(b % 1) * 16);
-        ix.fillStyle = `rgba(255,255,255,${fl * 0.5})`;
-        ix.fillRect(0, 0, w, h);
-      } else {
-        ix.fillStyle = pal[0];
-        ix.fillRect(0, 0, w, h);
-        eye(calm ? b / 4 : (b - 3.5) * 2, w, h);
+    if (t < FLY) {
+      if (t < LOGO && !calm) montage(t, w, h);
+      else {
+        // same drawing, but through the lens
+        const k = (t - LOGO) / BEAT,
+          ph = k % 1,
+          kick = Math.exp(-ph * 6);
+        lens();
+        fx.hu = 0;
+        if (t < LOGO) {
+          g.fillStyle = pal[0];
+          g.fillRect(0, 0, W, H);
+          themed(w, h, () => eye(clamp(1 - (LOGO - t) / BEAT), w, h));
+        } else {
+          themed(w, h, () => {
+            X.fillStyle = pal[0];
+            X.fillRect(-9, -9, w + 18, h + 18);
+            rays_(t - LOGO, w, h);
+            lockup(t, w, h, 0);
+          });
+          if (!calm) {
+            fx.zm = k < 1 ? kick * 0.8 : kick * 0.14;
+            fx.ab = 0.001 + kick * (k < 1 ? 0.02 : 0.007);
+            fx.sx = Math.sin(t * 97) * 0.016 * Math.exp(-k * 3);
+            fx.sy = Math.sin(t * 83) * 0.016 * Math.exp(-k * 3);
+            fx.gl = (k > 1.96 && k < 2.1) || (k > 2.94 && k < 3.06) ? 0.9 : 0;
+            fx.fl = Math.exp(-k * 9);
+            fx.bl = 0.25;
+          }
+        }
+        develop(w, h);
       }
       return;
     }
     const u = clamp((t - FLY) / (END - FLY)),
-      T = t - DROP;
+      T = t - LOGO;
+    X = ix;
     if (u > 0 && !shown) {
       // the menu walks in underneath
       shown = true;
@@ -6988,35 +7432,11 @@ function opening(now) {
       ix.clip();
       ix.fillStyle = pal[0];
       ix.fillRect(-9, -9, w + 18, h + 18);
-      // blades of light from behind the horse
-      const R = Math.hypot(w, h),
-        beat = T / BEAT,
-        pl = Math.exp(-(beat % 1) * 4);
-      for (let i = 0; i < 26; i++) {
-        const a = (i / 26) * TAU + T * 0.22 + rs(i) * 0.1,
-          q = 0.028 + rs(i * 3) * 0.05 + pl * 0.02,
-          n = Math.min(w, h) * (0.2 - pl * 0.06);
-        ix.fillStyle = pal[i % 3 === 0 ? 2 : 1];
-        if (skin.font === 'Ink') ix.fillStyle = skin.dark ? '#332e2f' : '#d8d1c0';
-        ix.beginPath();
-        ix.moveTo(w / 2 + Math.cos(a) * n, h * 0.42 + Math.sin(a) * n);
-        ix.lineTo(w / 2 + Math.cos(a - q) * R, h * 0.42 + Math.sin(a - q) * R);
-        ix.lineTo(w / 2 + Math.cos(a + q) * R, h * 0.42 + Math.sin(a + q) * R);
-        ix.fill();
-      }
-      // shockwave
-      const sw = clamp(T / 0.5);
-      if (sw < 1) {
-        ix.strokeStyle = redNow();
-        ix.lineWidth = Math.min(w, h) * 0.13 * (1 - sw);
-        ix.beginPath();
-        ix.arc(w / 2, h * 0.42, outQ(sw) * R * 0.6, 0, TAU);
-        ix.stroke();
-      }
+      rays_(T, w, h);
       ix.restore();
     }
     lockup(t, w, h, u);
-    const fl = calm ? 0 : Math.max(0, 1 - T / 0.16);
+    const fl = 0;
     if (fl) {
       ix.fillStyle = `rgba(255,255,255,${fl})`;
       ix.fillRect(0, 0, w, h);
@@ -7028,6 +7448,8 @@ function opening(now) {
     if (done) return;
     done = true;
     cancelAnimationFrame(raf_);
+    is3 = false;
+    dress();
     io.hidden = true;
     ic.style.opacity = 1;
     home.classList.remove('wait');
@@ -7061,14 +7483,17 @@ function opening(now) {
     await Promise.race([document.fonts?.ready, wait(200)]);
     if (done) return;
     spot = look();
+    if (!calm) cast();
     if (ac && buf.intro) {
       const b = ac.createBufferSource(),
         v = ac.createGain();
       b.buffer = buf.intro;
       b.connect(v).connect(out);
-      b.start(ac.currentTime + 0.05);
+      b.start(ac.currentTime + 0.05, calm ? LOGO - BEAT : 0);
       src = { b, g: v };
     }
+    // slow and simple for people who asked for less of this
+    if (calm) off = LOGO - BEAT;
     t0 = performance.now() + 50 + (ac?.outputLatency || 0) * 1000;
     // tap again to get on with it
     setTimeout(() => {

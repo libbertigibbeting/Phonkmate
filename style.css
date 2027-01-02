@@ -2510,3 +2510,16 @@ body.calm *::after {
 :root:is([data-t="tape"], [data-t="heat"], [data-t="draft"], [data-t="manga"], [data-t="noir"]) .day b {
   font-size: clamp(28px, 8.6vw, 44px);
 }
+#intro small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink);
+  opacity: 0.6;
+}
+#intro.go small {
+  display: none;
+}
