@@ -1,8 +1,8 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=24';
-import { face } from './faces.js?v=24';
-import { PIECES, NANNY } from './pieces.js?v=24';
-import { DEEDS, PRIZES, WORDS } from './deeds.js?v=24';
+import { BOTS } from './bots.js?v=25';
+import { face } from './faces.js?v=25';
+import { PIECES, NANNY } from './pieces.js?v=25';
+import { DEEDS, PRIZES, WORDS } from './deeds.js?v=25';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -4020,7 +4020,8 @@ const SVG = 'http://www.w3.org/2000/svg',
     return o;
   },
   under = layer('locks'),
-  above = layer('blades');
+  above = layer('blades'),
+  tags = layer('nums');
 let inked = [], // { a, b } is an arrow, { a } a marked square
   nib = null,
   penOn = false;
@@ -4037,52 +4038,58 @@ function blade(a, b) {
     last = K || A,
     len = Math.hypot(B.x - last.x, B.y - last.y),
     u = { x: (B.x - last.x) / len, y: (B.y - last.y) / len },
+    gap = !K && len < 1.5 ? 0.2 : 0.3,
     // stops short so the piece it lands on still shows
-    at = (d, w) => [B.x - u.x * (d + 0.2) - u.y * w, B.y - u.y * (d + 0.2) + u.x * w],
-    left = [at(0.36, 0.13), at(0.6, 0.38), at(0.42, 0.24), at(0, 0)],
-    right = [at(0.5, -0.33), at(0.38, -0.2), at(0.33, -0.11)];
-  let L, R, mid, num;
-  const l = len - 0.2;
+    at = (d, w) => [B.x - u.x * (d + gap) - u.y * w, B.y - u.y * (d + gap) + u.x * w],
+    left = [at(0.3, 0.09), at(0.47, 0.3), at(0.33, 0.19), at(0, 0)],
+    right = [at(0.4, -0.26), at(0.3, -0.16), at(0.27, -0.08)];
+  let L, R, mid;
+  const l = len - gap;
   if (K) {
     const l0 = Math.hypot(K.x - A.x, K.y - A.y),
       v = { x: (K.x - A.x) / l0, y: (K.y - A.y) / l0 },
       turn = Math.sign(v.x * u.y - v.y * u.x),
       pt = (d, k) => [A.x + v.x * d - v.y * k, A.y + v.y * d + v.x * k],
       c = (k) => [K.x - v.y * k - turn * v.x * k, K.y + v.x * k - turn * v.y * k];
-    L = [pt(0.16, 0), pt(l0 * 0.5, 0.05), pt(l0 * 0.5 + 0.07, 0.1), c(0.1)];
-    R = [c(-0.1), pt(l0 * 0.68, -0.09), pt(l0 * 0.62, -0.05)];
+    L = [pt(0.2, 0), pt(l0 * 0.5, 0.04), pt(l0 * 0.5 + 0.07, 0.075), c(0.075)];
+    R = [c(-0.075), pt(l0 * 0.68, -0.07), pt(l0 * 0.62, -0.04)];
     mid = [pt(0, 0), [K.x, K.y], at(0, 0)];
-    num = pt(l0 * 0.5, 0);
   } else {
     // torn a bit on both sides
-    L = [at(l - 0.16, 0), at(l * 0.62 + 0.05, 0.065), at(l * 0.62 - 0.04, 0.11)];
-    R = [at(l * 0.42 + 0.1, -0.1), at(l * 0.42 + 0.2, -0.05)];
+    L = [at(l - 0.2, 0), at(l * 0.62 + 0.05, 0.05), at(l * 0.62 - 0.04, 0.08)];
+    R = [at(l * 0.42 + 0.1, -0.075), at(l * 0.42 + 0.2, -0.04)];
     if (l < 1.3) {
       L.length = 1;
       R = [];
     }
     mid = [at(l, 0), at(0, 0)];
-    num = at(l > 1.3 ? l * 0.55 : l * 0.72, 0);
   }
   return {
     d: poly([...L, ...left, ...right, ...R]),
     edge: poly([L[0], ...(K ? [[K.x, K.y]] : []), at(0, 0), ...right, ...R]),
     mid: 'M' + mid.map(dot).join('L'),
-    num,
     tip: at(0, 0),
     u,
   };
 }
 let inkId = 0;
+// the number sits where the arrow starts. that piece has left anyway
+function spotFor(sq, to) {
+  const A = ctr(sq),
+    B = ctr(to),
+    l = Math.hypot(B.x - A.x, B.y - A.y);
+  return [A.x - ((B.x - A.x) / l) * 0.14, A.y - ((B.y - A.y) / l) * 0.14];
+}
 function bladeArt(m, { live, fresh, n, them }) {
-  const { d, edge, mid, num, tip, u } = blade(m.a, m.b),
+  const { d, edge, mid, tip, u } = blade(m.a, m.b),
     id = 'ink' + ++inkId,
+    corner = n && spotFor(m.a, m.b),
     path = (c, D = d) => `<path class="${c}" d="${D}"/>`;
   let o = path('sh') + path('cy') + path('rd') + path('ol') + path('bo') + path('ed', edge);
   o += `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path class="fl" pathLength="1" d="${mid}"/></g>`;
   // numbers go on top of every arrow
   const no = n
-    ? `<g class="no${them ? ' them' : ''}" transform="translate(${dot(num)})"><path d="M-.19-.21 .23-.24 .18.21-.24.18Z"/><text y=".14">${n}</text></g>`
+    ? `<g class="no${them ? ' them' : ''}" transform="translate(${dot(corner)}) scale(0.95)"><path d="M-.19-.21 .23-.24 .18.21-.24.18Z"/><text y=".14">${n}</text></g>`
     : '';
   if (fresh) {
     let q = '';
@@ -4127,7 +4134,7 @@ function playOut() {
   return { line, g };
 }
 function inkUp(fresh) {
-  if (!above.isConnected) bd.append(under, above);
+  if (!above.isConnected) bd.append(under, above, tags);
   bd.querySelectorAll('.gh').forEach((e) => e.remove());
   for (const p of Object.values(pcs)) p.classList.remove('went');
   const { line, g } = playOut(),
@@ -4157,7 +4164,8 @@ function inkUp(fresh) {
   };
   const drawn = inked.filter((m) => m.b).map((m) => art(m));
   if (nib?.b && nib.b !== nib.a) drawn.push(art({ a: nib.a, b: nib.b }, true));
-  above.innerHTML = [0, 1].map((k) => drawn.map((d) => d[k]).join('')).join('');
+  above.innerHTML = drawn.map((d) => d[0]).join('');
+  tags.innerHTML = drawn.map((d) => d[1]).join('');
   $('think').innerHTML =
     line.length > 1
       ? line
