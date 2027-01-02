@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <style id="men"></style>
-    <link rel="stylesheet" href="style.css?v=21" />
+    <link rel="stylesheet" href="style.css?v=22" />
     <script>
       try {
         if (sessionStorage.getItem('phonkmate.seen') || sessionStorage.getItem('phonkmate.call') || localStorage.getItem('phonkmate.intro') === '0') document.documentElement.classList.add('nointro');
@@ -196,6 +196,12 @@
         <p class="fine">Get longer puzzle streaks to unlock the rest.</p>
         <h3>sound</h3>
         <div class="seg" id="sSnd"></div>
+        <h3>edits</h3>
+        <details id="edBox">
+          <summary class="row"><span>which ones play</span><em id="edNow"></em></summary>
+          <div class="seg" id="edAll"></div>
+          <div id="edGrid"></div>
+        </details>
         <h3>intro</h3>
         <div class="seg" id="sIntro"></div>
         <h3>pieces talk</h3>
@@ -229,6 +235,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=21"></script>
+    <script type="module" src="game.js?v=22"></script>
   </body>
 </html>

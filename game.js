@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=21';
-import { face } from './faces.js?v=21';
-import { PIECES, NANNY } from './pieces.js?v=21';
+import { BOTS } from './bots.js?v=22';
+import { face } from './faces.js?v=22';
+import { PIECES, NANNY } from './pieces.js?v=22';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -2541,6 +2541,19 @@ function wonWith(G, mv, k) {
   if (k === 'three' && checks(G)[mv.color] >= 3) return 'three';
   return null;
 }
+// which edits play, and where. only the ones turned off get saved
+const SHOWS = [
+    ['mate', 'checkmate', ['bot', 'pal', 'puz', 'rush']],
+    ['fork', 'fork', ['bot', 'pal', 'puz']],
+    ['sac', 'sacrifice', ['bot', 'pal']],
+    ['q', 'queen taken', ['bot', 'pal', 'puz']],
+    ['r', 'rook taken', ['bot', 'pal', 'puz']],
+    ['n', 'knight or bishop taken', ['bot', 'pal', 'puz']],
+  ],
+  PLACES = { bot: 'vs bots', pal: 'vs friends', puz: 'puzzles', rush: 'mate rush' };
+let skips = new Set([saved('skips', [])].flat());
+const shows = (what) =>
+  demo || !skips.has(what + '.' + (rush ? (run.type === 'timed' ? 'rush' : 'puz') : net?.on ? 'pal' : 'bot'));
 const passant = (mv) => (mv.flags.includes('e') ? mv.to[0] + mv.from[1] : mv.to);
 const shotOf = (o) => {
   const { mv, fork, sac, lv } = o;
@@ -2602,15 +2615,21 @@ async function play(m) {
     if (mv.promotion) g.className = 'pc ' + mv.color + mv.promotion;
     marks();
   };
-  const lv = won ? 4 : fork || sac ? 3 : { p: 0, n: 1, b: 1, r: 2, q: 3 }[mv.captured],
+  const forkEdit = fork && shows('fork') ? fork : null,
+    sacEdit = sac && shows('sac') ? sac : null,
+    lv = won ? 4 : forkEdit || sacEdit ? 3 : { p: 0, n: 1, b: 1, r: 2, q: 3 }[mv.captured],
     dud = broken(),
     big =
       ready &&
       !dud &&
-      (won ||
-        fork ||
-        sac ||
-        (mv.captured && (!rush || (loud && run.step === run.puz.line.length - 1)) && lv > 0));
+      (won
+        ? shows('mate')
+        : forkEdit ||
+          sacEdit ||
+          (mv.captured &&
+            shows(mv.captured === 'b' ? 'n' : mv.captured) &&
+            (!rush || (loud && run.step === run.puz.line.length - 1)) &&
+            lv > 0));
   hud();
   if (won && dud) {
     settle();
@@ -2623,10 +2642,15 @@ async function play(m) {
     lastMate = (n, drag) => edit({ drag, fen, mv, vs, mine, mate: true, words: WINS[won], n });
     prep(mv, won);
     if (!big) {
-      settle();
-      sfx('impact');
+      if (vic) await nudge(g, vic, mv, drag, settle);
+      else {
+        settle();
+        knock(mv);
+      }
+      if (my !== gen) return;
+      sfx('impact', 0.6);
       if (run?.type === 'timed') later(nextMate, 500);
-      else showEnd();
+      else later(showEnd, 700);
       return;
     }
     g.classList.remove('drag');
@@ -2646,7 +2670,7 @@ async function play(m) {
     g.style.transform = tr(drag ? mv.to : mv.from);
     await wait(60);
     if (my !== gen) return;
-    const p = edit(shotOf({ drag, fen, mv, mine, lv, fork, sac }));
+    const p = edit(shotOf({ drag, fen, mv, mine, lv, fork: forkEdit, sac: sacEdit }));
     await wait(260);
     if (my !== gen) return;
     settle();
@@ -4638,6 +4662,45 @@ function looks() {
     ...Object.entries(SETS_).map(([id, x]) => [id, men_(id), x[1]]),
   ]);
 }
+const CELLS = SHOWS.flatMap(([w, , at]) => at.map((p) => w + '.' + p)),
+  SETUPS = [
+    { id: 'all', name: 'all', off: [] },
+    { id: 'mates', name: 'only checkmates', off: CELLS.filter((c) => !c.startsWith('mate')) },
+    { id: 'none', name: 'none', off: CELLS },
+  ];
+function editPicks() {
+  const grid = $('edGrid'),
+    same = SETUPS.find((x) => x.off.length === skips.size && x.off.every((c) => skips.has(c)));
+  $('edNow').textContent = same ? same.name : `${CELLS.length - skips.size} of ${CELLS.length}`;
+  const keep = (off) => {
+    skips = new Set(off);
+    store.set('skips', JSON.stringify([...skips]));
+    sfx('move1', 0.8);
+    editPicks();
+  };
+  seg('edAll', SETUPS, same?.id, (v) => keep(SETUPS.find((x) => x.id === v).off));
+  if (!grid.children.length) {
+    grid.append(document.createElement('span'));
+    for (const p in PLACES)
+      grid.append(Object.assign(document.createElement('b'), { textContent: PLACES[p] }));
+    for (const [w, name, at] of SHOWS) {
+      grid.append(Object.assign(document.createElement('span'), { textContent: name }));
+      for (const p in PLACES) {
+        if (!at.includes(p)) {
+          grid.append(document.createElement('s'));
+          continue;
+        }
+        const l = document.createElement('label'),
+          c = Object.assign(document.createElement('input'), { type: 'checkbox', name: w + '.' + p });
+        c.setAttribute('aria-label', `${name}, ${PLACES[p]}`);
+        c.onchange = () => keep(CELLS.filter((x) => (x === c.name ? !c.checked : skips.has(x))));
+        l.append(c);
+        grid.append(l);
+      }
+    }
+  }
+  for (const c of grid.querySelectorAll('input')) c.checked = !skips.has(c.name);
+}
 const label = () => ($('snd').lastElementChild.textContent = muted ? 'sound off' : 'sound');
 function sound(off) {
   muted = off;
@@ -4653,6 +4716,7 @@ $('gear').onclick = () => {
     { id: false, name: 'off' },
   ];
   seg('sSnd', onOff, !muted, (v) => sound(!v));
+  editPicks();
   seg('sIntro', onOff, store.get('intro') !== '0', (v) => store.set('intro', v ? '1' : '0'));
   seg('sChat', onOff, chatty, (v) => {
     chatty = v;
