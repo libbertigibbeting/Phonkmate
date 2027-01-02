@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=20';
-import { face } from './faces.js?v=20';
-import { PIECES, NANNY } from './pieces.js?v=20';
+import { BOTS } from './bots.js?v=21';
+import { face } from './faces.js?v=21';
+import { PIECES, NANNY } from './pieces.js?v=21';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -157,7 +157,7 @@ const CUE = {
     s3: [1.969, 123.15],
     s4: [1.969, 123.15],
     menu: [0.1, 123.15],
-    intro: [0, 140],
+    intro: [0, 130],
   },
   FILES = [
     'intro',
@@ -179,7 +179,7 @@ const CUE = {
   ];
 const LATER = ['mate2', 'mate3', 'mate4', 'mate5', 'mate6'];
 const grab = (f) =>
-  fetch(f + '.mp3?v=6')
+  fetch(f + '.mp3?v=7')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
 const raw = Object.fromEntries(FILES.filter((f) => !LATER.includes(f)).map((f) => [f, grab(f)]));
