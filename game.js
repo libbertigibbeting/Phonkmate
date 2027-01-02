@@ -1,8 +1,8 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=26';
-import { face } from './faces.js?v=26';
-import { PIECES, NANNY } from './pieces.js?v=26';
-import { DEEDS, PRIZES, WORDS } from './deeds.js?v=26';
+import { BOTS } from './bots.js?v=27';
+import { face } from './faces.js?v=27';
+import { PIECES, NANNY } from './pieces.js?v=27';
+import { DEEDS, PRIZES, WORDS } from './deeds.js?v=27';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1938,6 +1938,8 @@ const other = (c) => (c === 'w' ? 'b' : 'w'),
 const legal = (s) => game.moves({ square: s, verbose: true });
 function sync() {
   bd.textContent = '';
+  bd.classList.remove('back');
+  past = null;
   pcs = {};
   wipeInk(true);
   for (const row of game.board())
@@ -1955,13 +1957,20 @@ function sync() {
   marks();
 }
 function marks() {
-  bd.querySelectorAll('.hl:not(.kn),.ck,.dt,.rg,.hint,.bdg').forEach((e) => e.remove());
+  bd.querySelectorAll('.hl:not(.kn),.ck,.dt,.rg,.hint,.bdg,.pmn').forEach((e) => e.remove());
+  lineUp();
   const l = game.history({ verbose: true }).pop();
   if (kind === 'hill' && !rush) for (const s of MIDDLE) el('hill', s);
-  for (const [s, p] of Object.entries(pcs)) p.classList.toggle('up', s === sel);
+  for (const [s, p] of Object.entries(pcs)) p.classList.toggle('up', pre.length ? false : s === sel);
+  if (pre.length && sel) ahead()[sel]?.e.classList.add('up');
   lifted(sel);
   for (const s of [l?.from, l?.to, sel]) if (s) el('hl', s);
-  if (pre) for (const s of [pre.from, pre.to]) el('hl pm', s);
+  for (const s of new Set(pre.flatMap((m) => [m.from, m.to]))) el('hl pm', s);
+  if (pre.length > 1) {
+    const last = {};
+    pre.forEach((m, i) => (last[m.to] = i + 1));
+    for (const [s, n] of Object.entries(last)) el('pmn', s).dataset.n = n;
+  }
   if (sel) {
     const E_ = early(),
       T = E_ ? reach(sel) : legal(sel).map((m) => m.to);
@@ -2043,6 +2052,7 @@ function hud() {
       m += `<span>${i / 2 + 1}</span><span class="${i === q.length - 1 ? 'l' : ''}">${q[i]}</span><span class="${i + 1 === q.length - 1 ? 'l' : ''}">${q[i + 1] || ''}</span>`;
   $('moves').innerHTML = m;
   $('moves').scrollTop = $('moves').scrollLeft = 1e6;
+  if (past !== null) whereAmI();
   $('draw').hidden = rush;
   $('draw').disabled =
     over ||
@@ -2267,6 +2277,7 @@ function lifted(s) {
   wasSel = s;
   if (!s) return;
   const p = pcs[s];
+  if (!p) return;
   picks = picks[0] === p ? [p, picks[1] + 1] : [p, 1];
   if (picks[1] > 2) {
     picks[1] = 0;
@@ -2584,6 +2595,7 @@ const shotOf = (o) => {
 async function play(m) {
   const my = gen,
     drag = dropped;
+  comeBack();
   dropped = false;
   busy = hold = true;
   idle = 0;
@@ -2608,7 +2620,10 @@ async function play(m) {
   if (!rush && !demo) weigh(mv);
   moveDeeds(mv, { fork, sac });
   inkPlayed(mv);
-  if (mine) sel = null;
+  // don't drop the piece being picked up for the next one
+  if ((mine && !auto) || won) sel = null;
+  if (won) pre = [];
+  auto = false;
   const vs = passant(mv),
     g = pcs[mv.from],
     vic = mv.captured ? pcs[vs] : null;
@@ -2739,18 +2754,29 @@ async function play(m) {
   busy = hold = false;
   marks();
   hud();
-  if (pre && game.turn() === me) {
-    const p = pre;
-    pre = null;
-    const k = legal(p.from).find((m) => m.to === p.to);
-    marks();
-    if (k) {
+  if (pre.length && game.turn() === me) {
+    const p = pre[0],
+      k = legal(p.from).find((m) => m.to === p.to);
+    // can't be played any more, so neither can the ones after it
+    if (!k) {
+      pre = [];
+      sel = null;
+      marks();
+      sfx('move3', 0.5, 0.7);
+    } else {
       await wait(70);
-      if (my !== gen) return;
+      if (my !== gen || busy || pre[0] !== p) return;
+      pre.shift();
+      // it's standing there already
+      dropped = auto = true;
       if (k.captured && !rush) earn('pre');
       play({ from: p.from, to: p.to, promotion: 'q' });
       return;
     }
+  }
+  if (game.turn() === me && sel && game.get(sel)?.color !== me) {
+    sel = null;
+    marks();
   }
   if (net?.on) pump();
   else if (game.turn() !== me) answer();
@@ -2905,7 +2931,8 @@ async function lasers(why) {
     top = Math.max(6, R.top - size * 0.72),
     king = menOf(other(me)).find((p) => p.type === 'k').square;
   busy = hold = over = true;
-  sel = pre = null;
+  sel = null;
+  pre = [];
   marks();
   clearInterval(typing);
   clearTimeout(hush);
@@ -3148,7 +3175,8 @@ function finish(title, text, winner) {
   }
   gen++;
   over = busy = true;
-  sel = pre = null;
+  sel = null;
+  pre = [];
   $('promo').hidden = true;
   sync();
   const note = winner === undefined ? '' : record(winner);
@@ -3933,15 +3961,19 @@ const sqOf = (e) => {
   return 'abcdefgh'[x] + (8 - y);
 };
 function tap(s) {
+  if (past !== null) return comeBack();
   if (!s || over || menu || (rush && busy) || (net?.on && !net.conn?.open)) return;
   audioOn();
   if (early()) {
     if (sel && s !== sel && reach(sel).includes(s)) {
-      pre = { from: sel, to: s };
+      pre.push({ from: sel, to: s });
       sel = null;
+      sfx('move2', 0.4, 1.25);
     } else {
-      pre = null;
-      sel = game.get(s)?.color === me && sel !== s ? s : null;
+      const own = ahead()[s]?.color === me;
+      // tapping nothing calls them all off
+      if (!own && !sel) pre = [];
+      sel = own && sel !== s ? s : null;
     }
     dropped = false;
     marks();
@@ -3978,9 +4010,52 @@ function ask(f, t) {
 }
 let dn = null,
   dropped = false,
-  pre = null;
+  auto = false,
+  pre = []; // moves lined up for later, in order
+function ahead() {
+  const at = {};
+  for (const [s, e] of Object.entries(pcs)) {
+    const p = game.get(s);
+    if (p) at[s] = { type: p.type, color: p.color, e };
+  }
+  for (const m of pre) {
+    const p = at[m.from];
+    if (p?.color !== me) break;
+    delete at[m.from];
+    at[m.to] = p;
+    if (p.type === 'p' && '18'.includes(m.to[1])) p.type = 'q';
+    if (p.type === 'k' && m.from[0] === 'e' && 'cg'.includes(m.to[0]) && m.from[1] === m.to[1]) {
+      const a = (m.to[0] === 'g' ? 'h' : 'a') + m.to[1],
+        R = at[a];
+      if (R?.type === 'r' && R.color === me) {
+        delete at[a];
+        at[(m.to[0] === 'g' ? 'f' : 'd') + m.to[1]] = R;
+      }
+    }
+  }
+  return at;
+}
+// put the pieces where the lined up moves leave them
+function lineUp() {
+  const at = pre.length ? ahead() : null,
+    where = new Map(at && Object.entries(at).map(([s, p]) => [p.e, [s, p.type]]));
+  for (const [s, e] of Object.entries(pcs)) {
+    const p = game.get(s);
+    if (!p) continue;
+    const [to, type] = at ? where.get(e) || [] : [s, p.type],
+      away = !!to && to !== s;
+    e.classList.toggle('ate', !to);
+    if (e.classList.contains('drag')) continue;
+    if (away || e.dataset.away) {
+      e.style.transform = tr(to || s);
+      for (const t of 'pnbrqk') e.classList.toggle(p.color + t, t === (type || p.type));
+      if (away) e.dataset.away = 1;
+      else delete e.dataset.away;
+    }
+  }
+}
 function reach(s) {
-  const p = game.get(s),
+  const p = ahead()[s],
     x = s.charCodeAt(0) - 97,
     y = +s[1] - 1,
     o = [],
@@ -4022,6 +4097,90 @@ function reach(s) {
   }
   return o;
 }
+// looking back at earlier moves. it's its own layer, so the game underneath never notices
+let past = null,
+  tabbed = false,
+  wasSaying = [];
+function lookBack(i, slide = true) {
+  const h = game.history({ verbose: true }),
+    was = past ?? h.length;
+  i = clamp(i, 0, h.length);
+  if (i === was) return;
+  if (i === h.length) {
+    comeBack();
+    sfx('move1', 0.45);
+    return;
+  }
+  if (past === null) wasSaying = [$('msg').textContent, $('sub').textContent];
+  past = i;
+  sel = null;
+  marks();
+  $('past')?.remove();
+  const o = el('');
+  o.id = 'past';
+  o.style.transform = 'none';
+  bd.classList.add('back');
+  const put_ = (c, s) => {
+      const e = el(c, s);
+      o.append(e);
+      return e;
+    },
+    last = h[i - 1],
+    men = {};
+  if (last) for (const s of [last.from, last.to]) put_('hl', s);
+  const g = new Chess(h[i] ? h[i].before : h[i - 1].after);
+  for (const p of g.board().flat()) if (p) men[p.square] = put_('pc ' + p.color + p.type, p.square);
+  // one step at a time slides, longer jumps just cut
+  const m = i === was + 1 ? h[i - 1] : i === was - 1 ? h[i] : null;
+  if (m) {
+    const [a, b] = i > was ? [m.from, m.to] : [m.to, m.from];
+    if (slide && !calm)
+      men[b]?.animate([{ transform: tr(a) }, { transform: tr(b) }], { duration: 130, easing: 'ease-out' });
+    sfx(m.captured ? 'take' : rnd(['move1', 'move2', 'move3']), 0.55);
+  }
+  whereAmI();
+  $('msg').textContent = i ? `${Math.ceil(i / 2)}${i % 2 ? '.' : '...'} ${h[i - 1].san}` : 'the start';
+  $('sub').textContent = 'tap the board to go back to the game';
+}
+function comeBack() {
+  if (past === null) return;
+  past = null;
+  $('past')?.remove();
+  bd.classList.remove('back');
+  marks();
+  hud();
+  if (over) [$('msg').textContent, $('sub').textContent] = wasSaying;
+}
+function whereAmI() {
+  const L = [...$('moves').children].filter((e, i) => i % 3 && e.textContent),
+    i = (past ?? L.length) - 1;
+  L.forEach((e, k) => {
+    e.classList.toggle('l', k === i);
+    e.classList.toggle('now', past !== null && k === i);
+  });
+  L[Math.max(i, 0)]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+const canLook = () =>
+  !menu &&
+  !rv &&
+  !demo &&
+  !E &&
+  !cutting &&
+  !dn &&
+  !nib &&
+  !body.contains('hush') &&
+  game.history().length > 0;
+$('moves').onclick = (e) => {
+  const i = [...$('moves').children].filter((x, k) => k % 3).indexOf(e.target.closest('span'));
+  if (i < 0 || !e.target.textContent || !canLook()) return;
+  audioOn();
+  lookBack(i + 1);
+};
+// arrows walk the board only for people who got to it with the keyboard
+addEventListener('keydown', (e) => (tabbed = e.key === 'Tab' || (tabbed && e.key.length > 1)), true);
+addEventListener('pointerdown', () => (tabbed = false), true);
+bd.addEventListener('focus', () => (bd.dataset.keys = tabbed ? 1 : ''));
+bd.addEventListener('pointerdown', () => (bd.dataset.keys = ''), true);
 // thinking out loud: arrows and marked squares. nobody else sees them
 const SVG = 'http://www.w3.org/2000/svg',
   layer = (id) => {
@@ -4213,7 +4372,7 @@ function inkDone(a, b) {
     sfx('move2', 0.5, 0.8);
   } else sfx('check', 0.45, 1.3);
 }
-const canInk = () => !menu && !demo && !E && !cutting;
+const canInk = () => past === null && !menu && !demo && !E && !cutting;
 function setPen(on) {
   penOn = on;
   for (const b of document.querySelectorAll('.pen')) {
@@ -4233,9 +4392,13 @@ for (const b of document.querySelectorAll('.pen'))
     } else if (!over) hud();
   };
 bd.addEventListener('contextmenu', (e) => e.preventDefault());
-const early = () => !rush && (busy || game.turn() !== me),
+const early = () => !rush && (busy || game.turn() !== me || pre.length > 0),
   can = (a, b) => (early() ? reach(a).includes(b) : legal(a).some((m) => m.to === b));
 bd.addEventListener('pointerdown', (e) => {
+  if (past !== null) {
+    comeBack();
+    return;
+  }
   const right = e.button === 2 || (e.ctrlKey && !e.button);
   if ((right || (penOn && !e.button)) && canInk()) {
     audioOn();
@@ -4260,12 +4423,13 @@ bd.addEventListener('pointerdown', (e) => {
   bd.querySelector('.cu')?.remove();
   const s = sqOf(e);
   if (!s) return;
-  const own = game.get(s)?.color === me;
+  const held = early() ? ahead()[s] : null,
+    own = (held || game.get(s))?.color === me && (!early() || !!held);
   if (own && s !== sel) {
     tap(s);
     dn = { s };
   } else dn = { s, up: true };
-  dn.p = own ? pcs[s] : null;
+  dn.p = own ? held?.e || pcs[s] : null;
   dn.x = e.clientX;
   dn.y = e.clientY;
   try {
@@ -4314,7 +4478,6 @@ const drop = (e) => {
       sel = d.s;
       dropped = !w;
       tap(s);
-      if (w) d.p.style.transform = tr(d.s);
     } else d.p.style.transform = tr(d.s);
   } else if (d.up && s === d.s) tap(s);
 };
@@ -4322,6 +4485,7 @@ bd.addEventListener('pointerup', drop);
 bd.addEventListener('pointercancel', drop);
 bd.addEventListener('keydown', (e) => {
   const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (D && !bd.dataset.keys) return;
   if (D) {
     e.preventDefault();
     const k = me === 'w' ? 1 : -1;
@@ -4356,16 +4520,30 @@ $('stage').onclick = () => {
 };
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (E && !rec) endEdit(true);
+    if (past !== null) comeBack();
+    else if (E && !rec) endEdit(true);
     else document.querySelector('.sheet:not([hidden]):not(.low) .x')?.click();
   } else if (
     rv &&
     !E &&
     e.target.tagName !== 'TEXTAREA' &&
     /^Arrow(Left|Right)$/.test(e.key) &&
-    e.target !== bd
+    (e.target !== bd || !bd.dataset.keys)
   )
     nudgeTape(e.key === 'ArrowLeft' ? -1 : 1);
+  else if (
+    /^Arrow/.test(e.key) &&
+    !/^(TEXTAREA|INPUT)$/.test(e.target.tagName) &&
+    !(e.target === bd && bd.dataset.keys) &&
+    !document.querySelector('.sheet:not([hidden]):not(.low)') &&
+    canLook()
+  ) {
+    e.preventDefault();
+    audioOn();
+    const n = game.history().length,
+      at = past ?? n;
+    lookBack({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: 0, ArrowDown: n }[e.key], !e.repeat);
+  }
 });
 function skipBuild() {
   const e = E;
@@ -4390,7 +4568,8 @@ function reset() {
   body.remove('edit', 'cine');
   say('');
   busy = over = hold = undone = false;
-  sel = pre = rv = null;
+  sel = rv = null;
+  pre = [];
   setPen(false);
   lastFork = lastSac = -9;
   gave = new Set();
@@ -4809,6 +4988,7 @@ $('undo').onclick = () => {
   while (game.history().length && game.turn() !== me);
   ev.length = game.history().length + 1;
   sel = null;
+  pre = [];
   sync();
   hud();
   if (game.turn() !== me) answer();

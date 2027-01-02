@@ -3011,3 +3011,76 @@ body.calm .hit,
     margin-top: 0;
   }
 }
+
+/* moves lined up for later */
+.pc.ate {
+  opacity: 0.16;
+}
+#bd > .pmn {
+  z-index: 5;
+}
+.pmn::after {
+  content: attr(data-n);
+  position: absolute;
+  right: -2%;
+  top: -2%;
+  min-width: 36%;
+  padding: 0 4px;
+  background: #0b090a;
+  color: #fff;
+  font:
+    800 clamp(11px, 2.9vmin, 18px) / 1.35 Archivo,
+    Arial,
+    sans-serif;
+  text-align: center;
+  clip-path: polygon(6% 4%, 100% 0, 92% 100%, 0 94%);
+}
+
+/* looking back at earlier moves */
+#bd > #past {
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  animation: none;
+}
+#past > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+}
+#bd.back {
+  cursor: pointer;
+}
+#bd.back > :not(#past, .co) {
+  visibility: hidden;
+}
+#past .hl {
+  background: var(--red);
+  opacity: 0.55;
+}
+#past .pc {
+  filter: saturate(0.75);
+}
+/* a tape being rewound */
+#bd.back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 4px var(--red);
+  background: repeating-linear-gradient(#0000 0 3px, #0000001f 3px 5px);
+}
+#moves span:not(:nth-child(3n + 1)) {
+  cursor: pointer;
+}
+#moves .now {
+  background: var(--red);
+  color: var(--on);
+  animation: none;
+}
+#bd:not([data-keys="1"]):focus-visible {
+  outline: none;
+}
