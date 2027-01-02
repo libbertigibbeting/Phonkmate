@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <style id="men"></style>
-    <link rel="stylesheet" href="style.css?v=23" />
+    <link rel="stylesheet" href="style.css?v=24" />
     <script>
       try {
         if (sessionStorage.getItem('phonkmate.seen') || sessionStorage.getItem('phonkmate.call') || localStorage.getItem('phonkmate.intro') === '0') document.documentElement.classList.add('nointro');
@@ -59,11 +59,11 @@
       </header>
       <section id="left" aria-label="Board">
         <div class="pl" id="pT"><i></i><b></b><div class="cap"></div><div class="st"></div></div>
-        <div id="bd" tabindex="0" role="application" aria-label="Chess board. Arrow keys move the cursor, Enter picks up or places a piece."></div>
+        <div id="bd" tabindex="0" role="application" aria-label="Chess board. Arrow keys move the cursor, Enter picks up or places a piece. M marks a square, A starts and ends an arrow."></div>
         <div class="pl" id="pB"><i></i><b></b><div class="cap"></div><div class="st"></div></div>
       </section>
       <aside id="side">
-        <div id="info"><div id="msg" role="status" aria-live="polite"></div><div id="sub"></div></div>
+        <div id="info"><div id="msg" role="status" aria-live="polite"></div><div id="sub"></div><div id="think"></div></div>
         <div id="moves" aria-label="Moves"></div>
         <div id="tape" hidden>
           <canvas id="wave" tabindex="0" role="slider" aria-label="Moves of the game"></canvas>
@@ -72,6 +72,7 @@
         </div>
         <div id="list" hidden></div>
         <div class="keys" id="keys">
+          <button class="pen" aria-pressed="false" title="Right click works too"><svg viewBox="0 0 24 18"><path d="M1 17 13 7.500l-3-3L23 1l-3.500 12.500-3-3L4 18z" /></svg><span>plan</span></button>
           <button id="undo"><svg viewBox="0 0 24 18"><path d="M12 1v16L1 9zM23 1v16L12 9z" /></svg><span>take back</span></button>
           <button id="draw"><svg viewBox="0 0 24 18"><path d="M2 3h20v4.500H2zM2 10.500h20V15H2z" /></svg><span>offer draw</span></button>
           <button id="giveup"><svg viewBox="0 0 24 18"><path d="M5 1h2v16H5zM8 1h12l-4 4.500L20 10H8z" /></svg><span>give up</span></button>
@@ -81,6 +82,7 @@
           <button id="prev" aria-label="Previous move"><svg viewBox="0 0 24 18"><path d="M5 1h3v16H5zM20 1v16L9 9z" /></svg></button>
           <button id="run" aria-label="Play the game"><svg viewBox="0 0 24 18"><path d="M6 1v16l14-8z" /></svg></button>
           <button id="next" aria-label="Next move"><svg viewBox="0 0 24 18"><path d="M16 1h3v16h-3zM4 1v16l11-8z" /></svg></button>
+          <button class="pen" aria-pressed="false" title="Right click works too"><svg viewBox="0 0 24 18"><path d="M1 17 13 7.500l-3-3L23 1l-3.500 12.500-3-3L4 18z" /></svg><span>plan</span></button>
           <button id="mkEdit"><svg viewBox="0 0 24 18"><path d="M14 0 4 11h7l-2 7L20 7h-7z" /></svg><span>edit it</span></button>
           <button id="mkClip"><svg viewBox="0 0 24 18"><path d="M9 0h6v8h5l-8 8-8-8h5zM3 16h18v2H3z" /></svg><span>save it</span></button>
         </div>
@@ -245,6 +247,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=23"></script>
+    <script type="module" src="game.js?v=24"></script>
   </body>
 </html>

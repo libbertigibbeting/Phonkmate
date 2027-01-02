@@ -1,8 +1,8 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=23';
-import { face } from './faces.js?v=23';
-import { PIECES, NANNY } from './pieces.js?v=23';
-import { DEEDS, PRIZES, WORDS } from './deeds.js?v=23';
+import { BOTS } from './bots.js?v=24';
+import { face } from './faces.js?v=24';
+import { PIECES, NANNY } from './pieces.js?v=24';
+import { DEEDS, PRIZES, WORDS } from './deeds.js?v=24';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -1927,6 +1927,7 @@ const legal = (s) => game.moves({ square: s, verbose: true });
 function sync() {
   bd.textContent = '';
   pcs = {};
+  wipeInk(true);
   for (const row of game.board())
     for (const c of row) if (c) pcs[c.square] = el('pc ' + c.color + c.type, c.square);
   for (let i = 0; i < 8; i++) {
@@ -2594,6 +2595,7 @@ async function play(m) {
     net.conn.send({ t: 'm', from: mv.from, to: mv.to, promotion: mv.promotion || '', left: left[me] });
   if (!rush && !demo) weigh(mv);
   moveDeeds(mv, { fork, sac });
+  inkPlayed(mv);
   if (mine) sel = null;
   const vs = passant(mv),
     g = pcs[mv.from],
@@ -4008,9 +4010,231 @@ function reach(s) {
   }
   return o;
 }
+// thinking out loud: arrows and marked squares. nobody else sees them
+const SVG = 'http://www.w3.org/2000/svg',
+  layer = (id) => {
+    const o = document.createElementNS(SVG, 'svg');
+    o.id = id;
+    o.setAttribute('viewBox', '0 0 8 8');
+    o.setAttribute('aria-hidden', 'true');
+    return o;
+  },
+  under = layer('locks'),
+  above = layer('blades');
+let inked = [], // { a, b } is an arrow, { a } a marked square
+  nib = null,
+  penOn = false;
+const dot = (p) => p.map((n) => n.toFixed(3)).join(' '),
+  poly = (P) => 'M' + P.map(dot).join('L') + 'Z';
+// a blade that starts as a point, gets wide and ends in a barbed head. knights go round the corner
+function blade(a, b) {
+  const A = ctr(a),
+    B = ctr(b),
+    dx = B.x - A.x,
+    dy = B.y - A.y,
+    hop = Math.abs(dx * dy) === 2,
+    K = hop ? (Math.abs(dx) > Math.abs(dy) ? { x: B.x, y: A.y } : { x: A.x, y: B.y }) : null,
+    last = K || A,
+    len = Math.hypot(B.x - last.x, B.y - last.y),
+    u = { x: (B.x - last.x) / len, y: (B.y - last.y) / len },
+    // stops short so the piece it lands on still shows
+    at = (d, w) => [B.x - u.x * (d + 0.2) - u.y * w, B.y - u.y * (d + 0.2) + u.x * w],
+    left = [at(0.36, 0.13), at(0.6, 0.38), at(0.42, 0.24), at(0, 0)],
+    right = [at(0.5, -0.33), at(0.38, -0.2), at(0.33, -0.11)];
+  let L, R, mid, num;
+  const l = len - 0.2;
+  if (K) {
+    const l0 = Math.hypot(K.x - A.x, K.y - A.y),
+      v = { x: (K.x - A.x) / l0, y: (K.y - A.y) / l0 },
+      turn = Math.sign(v.x * u.y - v.y * u.x),
+      pt = (d, k) => [A.x + v.x * d - v.y * k, A.y + v.y * d + v.x * k],
+      c = (k) => [K.x - v.y * k - turn * v.x * k, K.y + v.x * k - turn * v.y * k];
+    L = [pt(0.16, 0), pt(l0 * 0.5, 0.05), pt(l0 * 0.5 + 0.07, 0.1), c(0.1)];
+    R = [c(-0.1), pt(l0 * 0.68, -0.09), pt(l0 * 0.62, -0.05)];
+    mid = [pt(0, 0), [K.x, K.y], at(0, 0)];
+    num = pt(l0 * 0.5, 0);
+  } else {
+    // torn a bit on both sides
+    L = [at(l - 0.16, 0), at(l * 0.62 + 0.05, 0.065), at(l * 0.62 - 0.04, 0.11)];
+    R = [at(l * 0.42 + 0.1, -0.1), at(l * 0.42 + 0.2, -0.05)];
+    if (l < 1.3) {
+      L.length = 1;
+      R = [];
+    }
+    mid = [at(l, 0), at(0, 0)];
+    num = at(l > 1.3 ? l * 0.55 : l * 0.72, 0);
+  }
+  return {
+    d: poly([...L, ...left, ...right, ...R]),
+    edge: poly([L[0], ...(K ? [[K.x, K.y]] : []), at(0, 0), ...right, ...R]),
+    mid: 'M' + mid.map(dot).join('L'),
+    num,
+    tip: at(0, 0),
+    u,
+  };
+}
+let inkId = 0;
+function bladeArt(m, { live, fresh, n, them }) {
+  const { d, edge, mid, num, tip, u } = blade(m.a, m.b),
+    id = 'ink' + ++inkId,
+    path = (c, D = d) => `<path class="${c}" d="${D}"/>`;
+  let o = path('sh') + path('cy') + path('rd') + path('ol') + path('bo') + path('ed', edge);
+  o += `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path class="fl" pathLength="1" d="${mid}"/></g>`;
+  // numbers go on top of every arrow
+  const no = n
+    ? `<g class="no${them ? ' them' : ''}" transform="translate(${dot(num)})"><path d="M-.19-.21 .23-.24 .18.21-.24.18Z"/><text y=".14">${n}</text></g>`
+    : '';
+  if (fresh) {
+    let q = '';
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + rs(i + tip[0]) * 0.5,
+        l = 0.5 + rs(i * 3 + tip[1]) * 0.45,
+        p = (k, w) => [Math.cos(a + w) * k, Math.sin(a + w) * k];
+      q += poly([p(0.3, 0.1), p(l, 0), p(0.3, -0.1)]);
+    }
+    o += `<g transform="translate(${dot(tip)})"><path class="hit" d="${q}"/></g>`;
+  }
+  return [
+    `<g class="ar${live ? ' live' : ''}${fresh ? ' new' : ''}${them ? ' them' : ''}" style="--x:${(-u.x).toFixed(2)};--y:${(-u.y).toFixed(2)}">${o}</g>`,
+    no,
+  ];
+}
+function lockArt(m, fresh) {
+  const { x, y } = ctr(m.a);
+  let c = '';
+  for (let i = 0; i < 4; i++)
+    c += `<path transform="rotate(${i * 90})" d="M-.49-.49 -.1-.47 -.16-.36 -.37-.37 -.36-.14 -.47-.08Z"/>`;
+  return `<g transform="translate(${dot([x, y])})"><g class="lk${fresh ? ' new' : ''}"><path class="tx" d="M-.5-.5H.5V.5H-.5Z"/><path class="cut" d="M-.5.18 .18-.5H.42L-.5.42ZM-.22.5 .5-.22V.02L.02.5Z"/><g class="co4">${c}</g></g></g>`;
+}
+// follow the arrows as if they were played, one side after the other
+function playOut() {
+  const g = new Chess(game.fen()),
+    line = [];
+  for (const m of inked) {
+    if (!m.b) continue;
+    const p = g.get(m.a);
+    if (!p) continue;
+    try {
+      if (!line.length && p.color !== g.turn()) {
+        const f = g.fen().split(' ');
+        f[1] = p.color;
+        f[3] = '-';
+        g.load(f.join(' '));
+      }
+      line.push({ m, mv: g.move({ from: m.a, to: m.b, promotion: 'q' }) });
+    } catch {}
+  }
+  return { line, g };
+}
+function inkUp(fresh) {
+  if (!above.isConnected) bd.append(under, above);
+  bd.querySelectorAll('.gh').forEach((e) => e.remove());
+  for (const p of Object.values(pcs)) p.classList.remove('went');
+  const { line, g } = playOut(),
+    first = inked.find((m) => m.b);
+  if (line.length) {
+    for (const [s, e] of Object.entries(pcs)) {
+      const p = g.get(s);
+      if (!p || !e.classList.contains(p.color + p.type)) e.classList.add('went');
+    }
+    for (const row of g.board())
+      for (const p of row)
+        if (p && !pcs[p.square]?.classList.contains(p.color + p.type)) el('gh ' + p.color + p.type, p.square);
+  }
+  under.innerHTML = inked
+    .filter((m) => !m.b)
+    .map((m) => lockArt(m, m === fresh))
+    .join('');
+  const art = (m, live) => {
+    const i = line.findIndex((x) => x.m === m),
+      c = i < 0 ? game.get(m.a)?.color : line[i].mv.color;
+    return bladeArt(m, {
+      live,
+      fresh: m === fresh,
+      n: line.length > 1 && i >= 0 ? i + 1 : 0,
+      them: c === other(me),
+    });
+  };
+  const drawn = inked.filter((m) => m.b).map((m) => art(m));
+  if (nib?.b && nib.b !== nib.a) drawn.push(art({ a: nib.a, b: nib.b }, true));
+  above.innerHTML = [0, 1].map((k) => drawn.map((d) => d[k]).join('')).join('');
+  $('think').innerHTML =
+    line.length > 1
+      ? line
+          .map((x, i) => `<b class="${x.mv.color === me ? '' : 'them'}"><i>${i + 1}</i>${x.mv.san}</b>`)
+          .join('')
+      : '';
+  $('app').classList.toggle('thinking', line.length > 1 && !!first);
+}
+function wipeInk(quiet) {
+  nib = null;
+  if (!inked.length && !quiet) return;
+  inked = [];
+  inkUp();
+}
+// if they play what you drew, the rest of the plan stays
+function inkPlayed(mv) {
+  nib = null;
+  if (!inked.length) return;
+  const i = inked.findIndex((m) => m.b);
+  if (i >= 0 && inked[i].a === mv.from && inked[i].b === mv.to) inked.splice(i, 1);
+  else inked = [];
+  later(() => inkUp(), 0);
+}
+function inkDone(a, b) {
+  const old = inked.findIndex((m) => m.a === a && (m.b || '') === b),
+    m = b ? { a, b } : { a };
+  if (old >= 0) inked.splice(old, 1);
+  else inked.push(m);
+  inkUp(old < 0 && m);
+  if (old >= 0) sfx('move3', 0.35, 1.5);
+  else if (b) {
+    sfx('take', 0.5, 1.35);
+    sfx('move2', 0.5, 0.8);
+  } else sfx('check', 0.45, 1.3);
+}
+const canInk = () => !menu && !demo && !E && !cutting;
+function setPen(on) {
+  penOn = on;
+  for (const b of document.querySelectorAll('.pen')) {
+    b.classList.toggle('hot', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  bd.classList.toggle('inking', on);
+}
+for (const b of document.querySelectorAll('.pen'))
+  b.onclick = () => {
+    setPen(!penOn);
+    sfx('move1', 0.6, 1.2);
+    if (rv) return;
+    if (penOn) {
+      $('msg').textContent = 'drag an arrow';
+      $('sub').textContent = 'or tap a square to mark it';
+    } else if (!over) hud();
+  };
+bd.addEventListener('contextmenu', (e) => e.preventDefault());
 const early = () => !rush && (busy || game.turn() !== me),
   can = (a, b) => (early() ? reach(a).includes(b) : legal(a).some((m) => m.to === b));
 bd.addEventListener('pointerdown', (e) => {
+  const right = e.button === 2 || (e.ctrlKey && !e.button);
+  if ((right || (penOn && !e.button)) && canInk()) {
+    audioOn();
+    const a = sqOf(e);
+    if (!a || nib) return;
+    nib = { a, b: a, id: e.pointerId };
+    try {
+      bd.setPointerCapture(e.pointerId);
+    } catch {}
+    return;
+  }
+  // a plain click on nothing rubs it all out
+  if (!e.button && inked.length && canInk()) {
+    const s = sqOf(e);
+    if (rv || over || (!sel && game.get(s)?.color !== me)) {
+      wipeInk();
+      sfx('move3', 0.35, 1.5);
+    }
+  }
   if (menu || over || (rush && busy) || e.button) return;
   audioOn();
   bd.querySelector('.cu')?.remove();
@@ -4029,6 +4253,14 @@ bd.addEventListener('pointerdown', (e) => {
   } catch {}
 });
 bd.addEventListener('pointermove', (e) => {
+  if (nib) {
+    const s = e.pointerId === nib.id && sqOf(e);
+    if (s && s !== nib.b) {
+      nib.b = s;
+      inkUp();
+    }
+    return;
+  }
   if (!dn?.p) return;
   if (!dn.mv && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 6) return;
   if (!dn.mv) for (const a of dn.p.getAnimations()) a.cancel();
@@ -4043,6 +4275,14 @@ bd.addEventListener('pointermove', (e) => {
   dn.p.style.transform = `translate(${(e.clientX - r.left) * k - z / 2}px,${(e.clientY - r.top) * k - z / 2}px) scale(${big})`;
 });
 const drop = (e) => {
+  if (nib && e.pointerId === nib.id) {
+    const { a } = nib,
+      b = e.type === 'pointerup' ? sqOf(e) : null;
+    nib = null;
+    if (b) inkDone(a, b === a ? '' : b);
+    else inkUp();
+    return;
+  }
   const d = dn;
   dn = null;
   if (!d) return;
@@ -4074,7 +4314,17 @@ bd.addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
     tap(cur);
+  } else if (e.key === 'm' && canInk()) inkDone(cur, '');
+  else if (e.key === 'a' && canInk()) {
+    // once where it starts, once where it ends
+    if (!nib) nib = { a: cur, b: cur };
+    else {
+      const { a } = nib;
+      nib = null;
+      if (a !== cur) inkDone(a, cur);
+    }
   } else if (e.key === 'Escape') {
+    wipeInk();
     sel = null;
     marks();
   }
@@ -4121,6 +4371,7 @@ function reset() {
   say('');
   busy = over = hold = undone = false;
   sel = pre = rv = null;
+  setPen(false);
   lastFork = lastSac = -9;
   gave = new Set();
   ev = [];
