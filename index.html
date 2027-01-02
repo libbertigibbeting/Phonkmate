@@ -16,7 +16,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <style id="men"></style>
-    <link rel="stylesheet" href="style.css?v=18" />
+    <link rel="stylesheet" href="style.css?v=19" />
+    <script>
+      try {
+        if (sessionStorage.getItem('phonkmate.seen') || sessionStorage.getItem('phonkmate.call') || localStorage.getItem('phonkmate.intro') === '0') document.documentElement.classList.add('nointro');
+      } catch {}
+    </script>
   </head>
   <body>
     <canvas id="bg" aria-hidden="true"></canvas><canvas id="eq" aria-hidden="true"></canvas>
@@ -93,6 +98,7 @@
       <div><b id="gName"></b><span id="gWhat"></span></div>
       <button id="gUse">use it</button><button id="gX" aria-label="Close">x</button>
     </div>
+    <button id="intro" aria-label="Phonkmate. Tap to start"><canvas></canvas><span>tap to start</span></button>
     <div id="vs" role="status" hidden></div>
     <div id="gaze" aria-hidden="true" hidden></div>
 
@@ -190,10 +196,13 @@
         <p class="fine">Get longer puzzle streaks to unlock the rest.</p>
         <h3>sound</h3>
         <div class="seg" id="sSnd"></div>
+        <h3>intro</h3>
+        <div class="seg" id="sIntro"></div>
         <h3>pieces talk</h3>
         <div class="seg" id="sChat"></div>
         <h3>flashing and fast cuts</h3>
         <div class="seg" id="sCalm"></div>
+        <button class="row" id="seeIntro"><span>watch the intro</span></button>
         <button class="row" id="testB"><span>watch every edit</span></button>
         <p class="fine">
           Music: sub_clair, sosin, apalonbeats, the_mountain. Pieces: <a href="pieces/credits.txt">Colin M.L. Burnett and others</a>. Clicks: Kenney. The baby: <a href="https://github.com/nmrugg/stockfish.js">Stockfish</a>, <a href="stockfish/Copying.txt">GPL</a>.
@@ -220,6 +229,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=18"></script>
+    <script type="module" src="game.js?v=19"></script>
   </body>
 </html>

@@ -2217,6 +2217,58 @@ body.calm *::after {
   }
 }
 
+/* opening */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  padding: 0;
+  background: none;
+  overflow: hidden;
+}
+#intro:not(.go) {
+  background: var(--pg);
+}
+#intro:focus-visible {
+  outline: none;
+}
+.nointro #intro {
+  display: none;
+}
+#intro canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#intro span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 64%;
+  text-align: center;
+  font:
+    400 26px/1.2 var(--disp),
+    Impact,
+    sans-serif;
+  color: var(--ink);
+  animation: wink 1.1s steps(1) infinite;
+}
+#intro:focus-visible:not(.go) span {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+#intro.go span {
+  display: none;
+}
+#home.wait .logo {
+  visibility: hidden;
+}
+@keyframes wink {
+  70% {
+    opacity: 0.25;
+  }
+}
+
 /* pick a look */
 #sTheme,
 #sBoard,

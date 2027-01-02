@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=18';
-import { face } from './faces.js?v=18';
-import { PIECES, NANNY } from './pieces.js?v=18';
+import { BOTS } from './bots.js?v=19';
+import { face } from './faces.js?v=19';
+import { PIECES, NANNY } from './pieces.js?v=19';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -157,9 +157,11 @@ const CUE = {
     s3: [1.969, 123.15],
     s4: [1.969, 123.15],
     menu: [0.1, 123.15],
+    intro: [0, 123.15],
   },
   FILES = [
-    ...Object.keys(CUE),
+    'intro',
+    ...Object.keys(CUE).filter((k) => k !== 'intro'),
     'impact',
     'check',
     'move1',
@@ -256,6 +258,7 @@ function sfx(n, vol = 1, rate = 1) {
   s.connect(g).connect(out);
   s.start();
 }
+let introing = false;
 // wood on wood. never exactly the same twice
 function knock(mv) {
   const n = mv.captured
@@ -349,7 +352,7 @@ function muffle(open = 0.2, len = 11) {
 // 24 bars behind the menu
 const LOBBY = 'menu';
 function lobby() {
-  if (!menu || demo || E || !ac || !buf[LOBBY] || music?.loop) return;
+  if (!menu || demo || E || introing || !ac || !buf[LOBBY] || music?.loop) return;
   stopMusic(0.2);
   const [d, bpm] = CUE[LOBBY],
     s = ac.createBufferSource(),
@@ -4650,6 +4653,7 @@ $('gear').onclick = () => {
     { id: false, name: 'off' },
   ];
   seg('sSnd', onOff, !muted, (v) => sound(!v));
+  seg('sIntro', onOff, store.get('intro') !== '0', (v) => store.set('intro', v ? '1' : '0'));
   seg('sChat', onOff, chatty, (v) => {
     chatty = v;
     store.set('chat', +v);
@@ -6598,6 +6602,10 @@ const DEMO = {
   'knight sac': ['n', 'g5', 'f7', 'r1bqr1k1/ppp2ppp/3p4/6N1/8/8/PPP2PPP/3Q2K1 w - - 0 1'],
   checkmate: ['', 'h5', 'f7', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4'],
 };
+$('seeIntro').onclick = () => {
+  shut($('sett'));
+  opening(true);
+};
 $('testB').onclick = () => cut(tryEdits, { from: $('testB'), k: 'wn' });
 function tryEdits() {
   reset();
@@ -6704,6 +6712,379 @@ const HORSE = new Path2D(
     'M60 13H84L79 25H68zM71 29H104L99 41H76zM78 45H92L87 57H79zM79 61H111L106 73H79zM79 77H98L93 98H79z',
   ),
   GLARE = new Path2D('M12 46L24 31L53 25L38 38z');
+
+// the opening. four pieces, one eye, then the logo on the drop
+const BARS = [
+  'M60 13H84L79 25H68z',
+  'M71 29H104L99 41H76z',
+  'M78 45H92L87 57H79z',
+  'M79 61H111L106 73H79z',
+  'M79 77H98L93 98H79z',
+].map((d) => new Path2D(d));
+const io = $('intro'),
+  ic = io.querySelector('canvas'),
+  ix = ic.getContext('2d'),
+  kickOut = (x, k = 2.2) => 1 + (k + 1) * (x - 1) ** 3 + k * (x - 1) ** 2;
+function opening(now) {
+  const again = now === true,
+    BEAT = 60 / CUE.intro[1],
+    DROP = 4 * BEAT,
+    FLY = DROP + 3 * BEAT,
+    END = FLY + 0.55,
+    home = $('home');
+  let t0 = 0,
+    off = 0,
+    last = -1,
+    raf_ = 0,
+    src = null,
+    spot = null,
+    shown = false,
+    done = false;
+  introing = true;
+  io.hidden = false;
+  document.documentElement.classList.remove('nointro');
+  io.classList.toggle('go', again);
+  if (again) stopMusic(0.2);
+  const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+  const look = () => {
+    const a = document.querySelector('.logo svg').getBoundingClientRect(),
+      b = document.querySelector('.logo span').getBoundingClientRect();
+    return { a, b };
+  };
+  const face_ = (k, x, y, s, rot, al) => {
+    const keep = g;
+    g = ix;
+    eyes(k, x, y, s, rot, al);
+    g = keep;
+  };
+  function slab(w, h, y, th, lean, col) {
+    ix.fillStyle = col;
+    ix.beginPath();
+    ix.moveTo(-9, y + lean);
+    ix.lineTo(w + 9, y - lean);
+    ix.lineTo(w + 9, y - lean + th);
+    ix.lineTo(-9, y + lean + th);
+    ix.fill();
+  }
+  function shot(n, q, w, h) {
+    const k = ['wp', 'bb', 'wr', 'bq'][n],
+      side_ = n % 2 ? 1 : -1,
+      hot = n % 2,
+      pal = skin.pal,
+      red = redNow(),
+      m = w > h ? h * 1.02 : Math.max(w * 0.9, h * 0.62),
+      sz = m * (1.02 + q * 0.14 + 0.3 * Math.exp(-q * 14)),
+      x = w / 2 + side_ * w * (0.07 - q * 0.1),
+      y = h * (0.53 - q * 0.02),
+      rot = side_ * (0.13 - q * 0.07);
+    ix.fillStyle = hot ? red : pal[0];
+    ix.fillRect(0, 0, w, h);
+    slab(w, h, h * (0.3 + 0.1 * n - q * 0.07), h * 0.2, side_ * h * 0.14, hot ? pal[0] : pal[1]);
+    slab(w, h, h * (0.62 - 0.05 * n + q * 0.05), h * 0.09, side_ * h * 0.14, hot ? pal[3] : pal[3]);
+    ix.save();
+    ix.translate(x, y);
+    ix.rotate(rot);
+    const put_ = (im, dx, dy, z) => ix.drawImage(im, dx - z / 2, dy - z / 2, z, z);
+    put_(tint(k, hot ? pal[0] : red), side_ * sz * 0.055, sz * 0.02, sz);
+    put_(tint(k, '#ffffff'), 0, 0, sz * 1.025);
+    put_(IM[k], 0, 0, sz);
+    ix.restore();
+    face_(k, x, y, sz, rot, 1.1);
+  }
+  function eye(q, w, h, al = 1) {
+    const s = Math.min(w, h * 0.75) * (2.3 + q * 0.5),
+      open = clamp(q * 1.35) ** 1.3,
+      red = redNow(),
+      glow_ = (x, R, a) => {
+        const k = ix.createRadialGradient(x, 0, 0, x, 0, R);
+        k.addColorStop(0, red + a);
+        k.addColorStop(1, red + '00');
+        ix.fillStyle = k;
+        ix.fillRect(x - R, -R, R * 2, R * 2);
+      };
+    ix.save();
+    ix.translate(w / 2, h * 0.45);
+    ix.globalAlpha = al;
+    for (const m of [-1, 1]) {
+      const x = m * s * 0.085;
+      glow_(x, s * 0.16, '77');
+      // the streak
+      ix.fillStyle = red;
+      const L = s * (0.07 + 0.3 * q * q),
+        T = s * 0.0022;
+      ix.beginPath();
+      ix.moveTo(x - L, 0);
+      ix.lineTo(x, -T);
+      ix.lineTo(x + L, 0);
+      ix.lineTo(x, T);
+      ix.fill();
+      ix.save();
+      ix.translate(x, 0);
+      ix.scale(-m * s, s * (0.05 + open * 0.95));
+      ix.beginPath();
+      ix.moveTo(-0.045, -0.032);
+      ix.quadraticCurveTo(0.012, -0.018, 0.045, 0.02);
+      ix.quadraticCurveTo(-0.02, 0.034, -0.045, -0.032);
+      ix.fill();
+      ix.fillStyle = '#fff';
+      ix.beginPath();
+      ix.arc(-0.006, 0.002, 0.0078, 0, TAU);
+      ix.fill();
+      ix.restore();
+    }
+    ix.restore();
+  }
+  // where the logo sits, big in the middle or small up in the corner
+  function lockup(t, w, h, u) {
+    const red = redNow(),
+      col = ink(),
+      q = clamp((t - DROP) / 0.16),
+      beat = Math.max(0, (t - DROP) / BEAT),
+      pulse = Math.exp(-(beat % 1) * 5) * (beat < 3.2 ? 1 : 0),
+      e = u * u * (3 - 2 * u),
+      hs = Math.min(w * 0.56, h * 0.36),
+      A = spot.a,
+      B = spot.b,
+      big = 1 + (1 - outQ(q)) * 2.2,
+      shake = calm ? 0 : Math.exp(-(t - DROP) * 9) * hs * 0.07,
+      hx = mix(w / 2, A.left + A.width / 2, e) + (Math.random() - 0.5) * shake,
+      hy = mix(h * 0.4, A.top + A.height / 2, e) + (Math.random() - 0.5) * shake,
+      s = (mix(hs, A.height, e) / 102) * big * (1 + pulse * 0.05 * (1 - u));
+    ix.save();
+    ix.translate(hx, hy);
+    ix.rotate(mix(Math.sin(t * 1.3) * 0.02, -0.06, e) + (1 - q) * -0.25);
+    ix.scale(s, s);
+    ix.translate(-55, -49);
+    if (u < 1) {
+      // thrown back a bit, in red
+      ix.save();
+      ix.translate(7 * (1 - u) + pulse * 5, 2);
+      ix.globalAlpha = 1 - u;
+      ix.fillStyle = skin.font === 'Ink' ? red : skin.pal[3];
+      ix.fill(HORSE);
+      ix.restore();
+    }
+    ix.fillStyle = col;
+    ix.fill(HORSE);
+    ix.fillStyle = red;
+    BARS.forEach((p, i) => {
+      const k = clamp((t - DROP - 0.05 - i * 0.045) / 0.2);
+      if (!k) return;
+      const x0 = [60, 71, 78, 79, 79][i],
+        sw = kickOut(k, 3.4) * (1 + (1 - u) * 0.16 * Math.sin(t * (11 + i * 2.3) + i * 2));
+      ix.save();
+      ix.translate(x0, 0);
+      ix.scale(Math.max(0.01, sw), 1);
+      ix.translate(-x0, 0);
+      ix.fill(p);
+      ix.restore();
+    });
+    ix.fill(GLARE);
+    ix.restore();
+    // letters, one after another
+    const word = 'PHONKMATE',
+      fs = 100;
+    ix.font = `${fs}px ${skin.font},Impact,sans-serif`;
+    const full = ix.measureText(word).width,
+      z = mix(Math.min(w * 0.86, h * 0.95) / full, B.width / full, e),
+      wx_ = mix(w / 2, B.left + B.width / 2, e),
+      wy = mix(h * 0.4 + hs * 0.78, B.top + B.height / 2, e);
+    ix.save();
+    ix.translate(wx_, wy);
+    ix.rotate(mix(-0.05, -0.052, e));
+    ix.scale(z * (1 + pulse * 0.04 * (1 - u)), z * (1 + pulse * 0.04 * (1 - u)));
+    ix.textBaseline = 'middle';
+    ix.textAlign = 'left';
+    let x = -full / 2;
+    [...word].forEach((c, i) => {
+      const k = clamp((t - DROP - 0.16 - i * 0.032) / 0.13),
+        cw = ix.measureText(c).width;
+      if (k) {
+        const d = (1 - outQ(k)) * 1.9 + 1,
+          o = 3 + (1 - k) * 20 + pulse * 5 * (1 - u);
+        ix.save();
+        ix.translate(x + cw / 2, 0);
+        ix.scale(d, d);
+        ix.globalAlpha = Math.min(1, k * 2);
+        ix.fillStyle = red;
+        ix.fillText(c, -cw / 2 + o, o);
+        ix.fillStyle = col;
+        ix.fillText(c, -cw / 2, 0);
+        ix.restore();
+      }
+      x += cw;
+    });
+    ix.restore();
+  }
+  function paint(t) {
+    const d = Math.min(devicePixelRatio || 1, 2),
+      w = io.clientWidth,
+      h = io.clientHeight;
+    if (ic.width !== Math.round(w * d) || ic.height !== Math.round(h * d)) {
+      ic.width = Math.round(w * d);
+      ic.height = Math.round(h * d);
+    }
+    ix.setTransform(d, 0, 0, d, 0, 0);
+    ix.globalAlpha = 1;
+    ix.clearRect(0, 0, w, h);
+    const pal = skin.pal;
+    if (t < 0) {
+      // waiting. it blinks
+      ix.fillStyle = pal[0];
+      ix.fillRect(0, 0, w, h);
+      const n = performance.now() / 1000,
+        lid = n % 4.3 > 4.14 ? 0.03 : 0.3 + Math.sin(n * 1.6) * 0.05;
+      eye(lid, w, h, 0.85);
+      return;
+    }
+    if (t < DROP) {
+      const b = t / BEAT;
+      if (b < 3.5 && !calm) {
+        shot(Math.min(3, b | 0), b >= 3 ? (b - 3) * 2 : b % 1, w, h);
+        const fl = Math.exp(-(b % 1) * 16);
+        ix.fillStyle = `rgba(255,255,255,${fl * 0.5})`;
+        ix.fillRect(0, 0, w, h);
+      } else {
+        ix.fillStyle = pal[0];
+        ix.fillRect(0, 0, w, h);
+        eye(calm ? b / 4 : (b - 3.5) * 2, w, h);
+      }
+      return;
+    }
+    const u = clamp((t - FLY) / (END - FLY)),
+      T = t - DROP;
+    if (u > 0 && !shown) {
+      // the menu walks in underneath
+      shown = true;
+      home.hidden = true;
+      void home.offsetWidth;
+      home.hidden = false;
+      introing = false;
+      if (src) src.g.gain.setTargetAtTime(0, ac.currentTime + 0.25, 0.3);
+      lobby();
+    }
+    const gap = u * u * (3 - 2 * u) * (h * 0.5 + w * 0.3),
+      lean = w * 0.16;
+    for (const up of [1, 0]) {
+      ix.save();
+      ix.beginPath();
+      if (up) {
+        ix.moveTo(-9, -9);
+        ix.lineTo(w + 9, -9);
+        ix.lineTo(w + 9, h * 0.5 - lean - gap);
+        ix.lineTo(-9, h * 0.5 + lean - gap);
+      } else {
+        ix.moveTo(-9, h + 9);
+        ix.lineTo(w + 9, h + 9);
+        ix.lineTo(w + 9, h * 0.5 - lean + gap);
+        ix.lineTo(-9, h * 0.5 + lean + gap);
+      }
+      ix.closePath();
+      if (u) {
+        ix.strokeStyle = redNow();
+        ix.lineWidth = Math.max(10, h * 0.03);
+        ix.stroke();
+      }
+      ix.clip();
+      ix.fillStyle = pal[0];
+      ix.fillRect(-9, -9, w + 18, h + 18);
+      // blades of light from behind the horse
+      const R = Math.hypot(w, h),
+        beat = T / BEAT,
+        pl = Math.exp(-(beat % 1) * 4);
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * TAU + T * 0.22 + rs(i) * 0.1,
+          q = 0.028 + rs(i * 3) * 0.05 + pl * 0.02,
+          n = Math.min(w, h) * (0.2 - pl * 0.06);
+        ix.fillStyle = pal[i % 3 === 0 ? 2 : 1];
+        if (skin.font === 'Ink') ix.fillStyle = skin.dark ? '#332e2f' : '#d8d1c0';
+        ix.beginPath();
+        ix.moveTo(w / 2 + Math.cos(a) * n, h * 0.42 + Math.sin(a) * n);
+        ix.lineTo(w / 2 + Math.cos(a - q) * R, h * 0.42 + Math.sin(a - q) * R);
+        ix.lineTo(w / 2 + Math.cos(a + q) * R, h * 0.42 + Math.sin(a + q) * R);
+        ix.fill();
+      }
+      // shockwave
+      const sw = clamp(T / 0.5);
+      if (sw < 1) {
+        ix.strokeStyle = redNow();
+        ix.lineWidth = Math.min(w, h) * 0.13 * (1 - sw);
+        ix.beginPath();
+        ix.arc(w / 2, h * 0.42, outQ(sw) * R * 0.6, 0, TAU);
+        ix.stroke();
+      }
+      ix.restore();
+    }
+    lockup(t, w, h, u);
+    const fl = calm ? 0 : Math.max(0, 1 - T / 0.16);
+    if (fl) {
+      ix.fillStyle = `rgba(255,255,255,${fl})`;
+      ix.fillRect(0, 0, w, h);
+    }
+    // the last bit of it dissolves into the real one
+    ic.style.opacity = u > 0.86 ? (1 - u) / 0.14 : 1;
+  }
+  function finish_() {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(raf_);
+    io.hidden = true;
+    ic.style.opacity = 1;
+    home.classList.remove('wait');
+    introing = false;
+    io.onclick = null;
+    try {
+      sessionStorage.setItem('phonkmate.seen', '1');
+    } catch {}
+    lobby();
+  }
+  const tick = () => {
+    const t = t0 ? Math.max(0, (performance.now() - t0) / 1000 + off) : -1;
+    if (t > END) {
+      finish_();
+      return;
+    }
+    if (ready || !t0) paint(t);
+    last = t;
+    if (last < FLY) home.classList.add('wait');
+    else if (t > END - 0.08) home.classList.remove('wait');
+    raf_ = requestAnimationFrame(tick);
+  };
+  const begin_ = async () => {
+    if (t0 || done) return;
+    io.onclick = null;
+    io.classList.add('go');
+    audioOn();
+    const give = wait(900);
+    while (!ready) await Promise.race([wait(40), give.then(() => 0)]);
+    await Promise.race([buf.intro ? 0 : decode('intro'), give]);
+    await Promise.race([document.fonts?.ready, wait(200)]);
+    if (done) return;
+    spot = look();
+    if (ac && buf.intro) {
+      const b = ac.createBufferSource(),
+        v = ac.createGain();
+      b.buffer = buf.intro;
+      b.connect(v).connect(out);
+      b.start(ac.currentTime + 0.05);
+      src = { b, g: v };
+    }
+    t0 = performance.now() + 50 + (ac?.outputLatency || 0) * 1000;
+    // tap again to get on with it
+    setTimeout(() => {
+      io.onclick = () => {
+        const t = (performance.now() - t0) / 1000 + off;
+        if (t >= FLY) return;
+        off += FLY - t;
+        src?.g.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+      };
+    }, 350);
+  };
+  io.onclick = begin_;
+  tick();
+  if (again) begin_();
+  else io.focus({ preventScroll: true });
+}
 function drawRec() {
   rx.drawImage(cv, 0, 0, 720, 1280);
   rx.textAlign = 'center';
@@ -6834,6 +7215,7 @@ const load2 = () =>
     grabRest();
   });
 (async () => {
+  if (!document.documentElement.classList.contains('nointro')) opening();
   front();
   mates = await fetch('mates.json?v=2')
     .then((r) => r.json())
