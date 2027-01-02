@@ -1,7 +1,8 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=22';
-import { face } from './faces.js?v=22';
-import { PIECES, NANNY } from './pieces.js?v=22';
+import { BOTS } from './bots.js?v=23';
+import { face } from './faces.js?v=23';
+import { PIECES, NANNY } from './pieces.js?v=23';
+import { DEEDS, PRIZES, WORDS } from './deeds.js?v=23';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -2534,7 +2535,7 @@ function sacOf(mv) {
   if (own) lastSac = n;
   return own;
 }
-const WINS = { mate: ['check', 'mate'], hill: ['king of', 'the hill'], three: ['check', 'number 3'] };
+const WINS = { mate: WORDS.mate, hill: ['king of', 'the hill'], three: ['check', 'number 3'] };
 function wonWith(G, mv, k) {
   if (G.isCheckmate()) return 'mate';
   if (k === 'hill' && mv.piece === 'k' && MIDDLE.includes(mv.to)) return 'hill';
@@ -2592,6 +2593,7 @@ async function play(m) {
   if (net?.on && mine && net.conn?.open)
     net.conn.send({ t: 'm', from: mv.from, to: mv.to, promotion: mv.promotion || '', left: left[me] });
   if (!rush && !demo) weigh(mv);
+  moveDeeds(mv, { fork, sac });
   if (mine) sel = null;
   const vs = passant(mv),
     g = pcs[mv.from],
@@ -2639,7 +2641,7 @@ async function play(m) {
     return;
   }
   if (won) {
-    lastMate = (n, drag) => edit({ drag, fen, mv, vs, mine, mate: true, words: WINS[won], n });
+    lastMate = (n, drag) => edit({ drag, fen, mv, vs, mine, mate: true, words: wordsFor(won), n });
     prep(mv, won);
     if (!big) {
       if (vic) await nudge(g, vic, mv, drag, settle);
@@ -2730,7 +2732,9 @@ async function play(m) {
     marks();
     if (k) {
       await wait(70);
-      if (my === gen) play({ from: p.from, to: p.to, promotion: 'q' });
+      if (my !== gen) return;
+      if (k.captured && !rush) earn('pre');
+      play({ from: p.from, to: p.to, promotion: 'q' });
       return;
     }
   }
@@ -2975,7 +2979,7 @@ async function lasers(why) {
   if (!alive()) return;
   G.hidden = true;
   G.classList.remove('bye');
-  gone(line);
+  gone(line, why);
 }
 function burn(s) {
   const e = pcs[s];
@@ -3005,7 +3009,9 @@ function burn(s) {
     .finished.catch(() => {})
     .then(() => e.remove());
 }
-function gone(line) {
+function gone(line, why) {
+  earn('glitch');
+  if (why === 'mate') earn('glitchmate');
   const note = record(other(me));
   endCard('you lost', line, note, 'again', { review: !!lastTape });
   faces();
@@ -3278,7 +3284,7 @@ function edit(o) {
     for (const c of ['#ff1020', '#e50d1c', '#f5101f', '#000000', '#d10a18', '#08000a']) tint(pa.k, c);
     prep3(E);
     track(cue, L);
-    if (o.mate && o.words === WINS.mate) E.say = 'm';
+    if (o.mate && Object.values(WORDS).includes(o.words)) E.say = 'm';
     if (E.say) voice(E.say, L);
     say('');
     body.add('edit');
@@ -3648,6 +3654,9 @@ function nextMate() {
 }
 function solved(mv) {
   run.got++;
+  into('sets', run.puz.line ? run.puz.k : 'm1');
+  if (run.type === 'timed') did.n.rush = Math.max(did.n.rush || 0, run.got);
+  if (run.beat && run.got === run.beat + 1) earn('dare');
   if (run.type === 'daily') {
     run.day.rows.push(run.day.now + QUEEN);
     run.day.now = '';
@@ -3671,49 +3680,109 @@ function solved(mv) {
       { edit: game.isCheckmate() },
     );
   }
+  countUp();
   hud();
   $('msg').textContent = $('eh').textContent;
 }
 // got something new. waits for the edit to finish so it isn't missed
-let gifts = 0;
-async function hooray(st) {
-  const my = ++gifts,
-    box = $('got');
+const popups = [],
+  HEAD = $('gPic').innerHTML;
+let popping = false;
+// nothing big gets in the way while you're playing
+const free = () => menu || !$('end').hidden || (over && !rush && !rv);
+function popup(p) {
+  popups.push(p);
+  if (!popping) popNext();
+}
+async function popNext() {
+  popping = true;
+  const box = $('got');
   await wait(300);
-  while (E || cutting) await wait(150);
-  await wait(500);
-  if (my !== gifts) return;
-  const left_ = STYLES.find((x) => x.need > best);
-  box.style.setProperty('--c', st.colour);
-  $('gName').textContent = st.name + ' unlocked';
-  $('gWhat').textContent = left_
-    ? `new colour. next one at ${left_.need} in a row`
-    : 'that’s all of them. you’re cooked';
-  $('gUse').textContent = 'use it';
-  box.classList.remove('out');
-  box.hidden = false;
-  sfx('promo', 1);
-  sfx('impact', 0.35, 1.2);
-  let t = 0;
-  const away = async (ms) => {
-    clearTimeout(t);
-    t = setTimeout(async () => {
-      box.classList.add('out');
-      await wait(calm ? 0 : 220);
-      if (my === gifts) box.hidden = true;
-    }, ms);
-  };
-  $('gUse').onclick = () => {
-    store.set('style', st.id);
-    dress();
-    looks();
-    backdrop();
-    $('gUse').textContent = 'it’s on';
-    sfx('impact', 0.4);
-    away(900);
-  };
-  $('gX').onclick = () => away(0);
-  away(10000);
+  while (popups.length) {
+    while (E || cutting || introing || rec) await wait(150);
+    await wait(box.hidden ? 450 : 0);
+    if (E || cutting) continue;
+    // a pile of them at once becomes one
+    const pile = popups.filter((p) => p.deed);
+    if (pile.length > 3) {
+      for (const p of pile) popups.splice(popups.indexOf(p), 1);
+      popups.unshift({
+        name: pile.length + ' achievements',
+        what: pile.map((p) => p.name).join(', '),
+        sum: pile.reduce((n, p) => n + p.sum, 0),
+        deed: true,
+      });
+    }
+    let at = 0;
+    if (!free()) at = popups.findIndex((p) => p.deed);
+    if (at < 0) {
+      await wait(400);
+      continue;
+    }
+    const [p] = popups.splice(at, 1),
+      slim = !free();
+    box.style.setProperty('--c', p.c || redNow());
+    $('gPic').innerHTML = p.pic || HEAD;
+    $('gName').textContent = p.name;
+    $('gWhat').textContent = p.what;
+    $('gUse').textContent = p.use ? 'use it' : 'see all';
+    $('gUse').hidden = slim;
+    $('gX').hidden = slim;
+    box.classList.toggle('slim', slim);
+    box.classList.toggle('trophy', !!p.deed);
+    box.classList.remove('out');
+    box.hidden = false;
+    sfx('promo', 1);
+    sfx('impact', 0.35, 1.2);
+    await new Promise((done) => {
+      let t = setTimeout(done, p.use ? (popups.length ? 6500 : 10000) : popups.length ? 3200 : 4500);
+      const soon = (ms) => {
+        clearTimeout(t);
+        t = setTimeout(done, ms);
+      };
+      $('gUse').onclick = () => {
+        if (!p.use) {
+          trophies();
+          soon(0);
+          return;
+        }
+        p.use();
+        $('gUse').textContent = 'it’s on';
+        sfx('impact', 0.4);
+        soon(900);
+      };
+      $('gX').onclick = () => soon(0);
+      // started the next one already
+      if (!slim)
+        (async () => {
+          while (!box.classList.contains('out')) {
+            if (!free()) return soon(0);
+            await wait(150);
+          }
+        })();
+    });
+    box.classList.add('out');
+    await wait(calm ? 0 : 220);
+    box.hidden = true;
+  }
+  popping = false;
+}
+const wearColour = (st) => () => {
+  store.set('style', st.id);
+  dress();
+  looks();
+  backdrop();
+};
+function hooray(st) {
+  const next = STYLES.find((x) => x.need > best);
+  popup({
+    c: st.colour,
+    name: st.name + ' unlocked',
+    what: next
+      ? `new colour. next one at ${next.need} in a row`
+      : 'that’s all the streak ones. you’re cooked',
+    use: wearColour(st),
+  });
 }
 const uci = (m) => ({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
 const answerOf = () =>
@@ -3802,6 +3871,7 @@ function keepDay() {
   if (run.again) return;
   store.set('day', JSON.stringify({ day: today(), rows: run.day.rows, now: run.day.now }));
   if (run.day.rows.length < 3) return;
+  if (run.day.rows.every((x) => x === QUEEN)) earn('day');
   const d = saved('days', { last: 0, n: 0 });
   if (d.last !== today())
     store.set('days', JSON.stringify({ last: today(), n: d.last === today() - 1 ? d.n + 1 : 1 }));
@@ -4052,6 +4122,7 @@ function reset() {
   busy = over = hold = undone = false;
   sel = pre = rv = null;
   lastFork = lastSac = -9;
+  gave = new Set();
   ev = [];
   idle = 0;
   $('talk').textContent = '';
@@ -4081,7 +4152,7 @@ function enter(title) {
   $('tape').hidden = $('deck').hidden = !rv;
   $('info').hidden = $('moves').hidden = $('keys').hidden = !!rv;
   $('list').hidden = true;
-  for (const k of ['setup', 'paste', 'nums', 'sett', 'net', 'book']) $(k).hidden = true;
+  for (const k of ['setup', 'paste', 'nums', 'deeds', 'sett', 'net', 'book']) $(k).hidden = true;
   $('giveup').hidden = run?.type === 'daily';
   unsure();
   cur = me === 'w' ? 'e2' : 'e7';
@@ -4114,6 +4185,7 @@ function front() {
   if (s)
     $('cont').innerHTML =
       `<span>keep playing</span><em>vs ${BOTS.find((b) => b.id === s.foe)?.name || 'bot'}</em>`;
+  $('dCount').textContent = `${Object.keys(did.got).length} of ${LIST.length}`;
   $('sInfo').textContent = log.some((x) => x.rate) ? 'rating ' + rating : 'get a rating';
   if (!mates.length) return;
   $('rInfo').textContent = best ? 'best streak ' + best : 'mates, forks, pins';
@@ -4509,6 +4581,7 @@ $('draw').onclick = async () => {
   await wait(900);
   if (my !== gen) return;
   offer();
+  if (foe.fish) earn('ask');
   if (foe.glitch) {
     lasers('draw');
     return;
@@ -4550,6 +4623,7 @@ $('giveup').onclick = () => {
     return;
   }
   if (net?.on && net.conn?.open) net.conn.send({ t: 'resign' });
+  else if (theirs < -450) earn('poor');
   finish('you gave up', '', other(me));
 };
 
@@ -4560,9 +4634,14 @@ const STYLES = [
   { id: 'ice', name: 'ice', need: 10, hue: -160, colour: '#2fc4f2' },
   { id: 'acid', name: 'acid', need: 20, hue: 105, colour: '#56e02f' },
   { id: 'gold', name: 'gold', need: 35, hue: 42, colour: '#ffb726' },
+  { id: 'pink', name: 'pink', at: 120, hue: -38, colour: '#ff4fa3' },
+  { id: 'blue', name: 'blue', at: 350, hue: -125, colour: '#5b82ff' },
+  { id: 'mint', name: 'mint', at: 700, hue: 150, colour: '#1fe3a1' },
+  { id: 'orange', name: 'orange', at: 1250, hue: 22, colour: '#ff7f22' },
 ];
+const isOpen = (x) => (x.at ? points() >= x.at : x.need <= best);
 function dress() {
-  const s = STYLES.find((s) => s.id === store.get('style') && s.need <= best) || STYLES[0],
+  const s = STYLES.find((s) => s.id === store.get('style') && isOpen(s)) || STYLES[0],
     id = THEMES[store.get('theme')] ? store.get('theme') : 'drift',
     own = s.id === 'red',
     html = document.documentElement;
@@ -4717,6 +4796,16 @@ $('gear').onclick = () => {
   ];
   seg('sSnd', onOff, !muted, (v) => sound(!v));
   editPicks();
+  seg(
+    'sWords',
+    Object.keys(WORDS).map((id) => ({
+      id,
+      name: WORDS[id].join(id === 'mate' ? '' : ' '),
+      lock: wordsOpen(id) ? '' : PRIZES.find((p) => p.id === id).at + ' points',
+    })),
+    wordsOpen(store.get('words')) && WORDS[store.get('words')] ? store.get('words') : 'mate',
+    (v) => store.set('words', v),
+  );
   seg('sIntro', onOff, store.get('intro') !== '0', (v) => store.set('intro', v ? '1' : '0'));
   seg('sChat', onOff, chatty, (v) => {
     chatty = v;
@@ -4731,7 +4820,7 @@ $('gear').onclick = () => {
   looks();
   seg(
     'sStyle',
-    STYLES.map((s) => ({ ...s, lock: s.need > best ? s.need + ' in a row' : '' })),
+    STYLES.map((s) => ({ ...s, lock: isOpen(s) ? '' : s.at ? s.at + ' points' : s.need + ' in a row' })),
     dress(),
     (v) => {
       store.set('style', v);
@@ -5002,6 +5091,8 @@ function record(winner) {
   };
   log.push(row);
   keepLog();
+  const fair = !undone;
+  gameDeeds(row, winner);
   const foeName = friend ? 'friend' : foe.name,
     t = tape(row.pgn, kind, me, { [me]: 'you', [other(me)]: foeName }, winner),
     first = rated
@@ -5021,6 +5112,7 @@ function record(winner) {
     row.est = t.est[row.me];
     row.c = t.n[row.me];
     keepLog();
+    if (fair) cleanDeeds(row);
     if (lastTape === t && over && !menu && !rush)
       $('rank').textContent = [first, `${row.acc}% accuracy` + (row.est ? `, played like ${row.est}` : '')]
         .filter(Boolean)
@@ -5029,6 +5121,252 @@ function record(winner) {
   });
   return first;
 }
+// achievements
+const LIST = Object.values(DEEDS).flat(),
+  did = { got: {}, n: {}, ...saved('deeds', {}) },
+  points = () => LIST.reduce((n, d) => n + (did.got[d[0]] ? d[3] : 0), 0),
+  keepDeeds = () => store.set('deeds', JSON.stringify(did));
+const wordsOpen = (id) => points() >= (PRIZES.find((p) => p.kind === 'words' && p.id === id)?.at || 0),
+  wordsFor = (won) => {
+    const id = store.get('words');
+    return won === 'mate' && WORDS[id] && wordsOpen(id) ? WORDS[id] : WINS[won];
+  };
+const shot_ = (k) =>
+  k.length === 2 ? `<img src="${dirOf(wearing)}${k}.svg" data-k="${k}" alt="" />` : face(k, 'happy');
+const prizeName = (p) => (p.kind === 'words' ? `“${WORDS[p.id].join(' ')}”` : p.id);
+function earn(id, quiet) {
+  if (did.got[id] || demo) return;
+  const d = LIST.find((x) => x[0] === id),
+    was = points();
+  did.got[id] = Date.now();
+  keepDeeds();
+  if (quiet) return;
+  popup({ deed: true, name: d[1], what: `${d[2]}. ${d[3]} points`, sum: d[3], pic: shot_(d[4]) });
+  for (const p of PRIZES)
+    if (was < p.at && points() >= p.at) {
+      const st = p.kind === 'colour' && STYLES.find((x) => x.id === p.id);
+      popup({
+        c: st?.colour || '#f4f0e8',
+        name: prizeName(p) + ' unlocked',
+        what: st ? `new colour for ${p.at} points` : 'new words for your checkmates',
+        use: st ? wearColour(st) : () => store.set('words', p.id),
+      });
+    }
+}
+const into = (k, v) => {
+    did.n[k] ||= [];
+    if (v && !did.n[k].includes(v)) did.n[k].push(v);
+  },
+  LOBBYISTS = ['kevin', 'carol', 'dave', 'jayden', 'park', 'lib'];
+// how far along the long ones are
+const along = {
+  lobby: () => (did.n.beat || []).filter((x) => LOBBYISTS.includes(x)).length,
+  s10: () => saved('tops', { m1: best }).m1 || 0,
+  s25: () => saved('tops', { m1: best }).m1 || 0,
+  two5: () => saved('tops', {}).m2 || 0,
+  tac8: () => saved('tops', {}).mix || 0,
+  each: () => (did.n.sets || []).length,
+  rush12: () => did.n.rush || 0,
+  rush25: () => did.n.rush || 0,
+  day7: () => saved('days', { n: 0 }).n,
+  five: () => did.n.row || 0,
+  book: () => (did.n.ops || []).length,
+  rules: () => (did.n.rules || []).length,
+  fifty: () => did.n.games || 0,
+};
+function countUp(quiet) {
+  keepDeeds();
+  for (const [id, , , , , goal] of LIST) if (goal && along[id]() >= goal) earn(id, quiet);
+  for (const [id, at] of [
+    ['r900', 900],
+    ['r1200', 1200],
+    ['r1500', 1500],
+  ])
+    if (rating >= at) earn(id, quiet);
+}
+let gave = new Set();
+function moveDeeds(mv, { fork, sac }) {
+  if (demo || rush || undone || mv.color !== me) return;
+  if (sac) gave.add(sac);
+  if (fork) {
+    earn('fork');
+    if (fork.length > 2) earn('family');
+    if (mv.piece === 'p' && !mv.promotion) earn('pawnfork');
+  }
+  if (mv.flags.includes('e')) earn('passant');
+  if (mv.promotion === 'n') earn('under');
+  if (mv.promotion && game.findPiece({ type: 'q', color: me }).length > 2) earn('queens');
+}
+// what kind of mate was it
+function mateDeeds(h) {
+  const mv = h.at(-1),
+    k = game.findPiece({ type: 'k', color: other(me) })[0],
+    at = (s) => [s.charCodeAt(0) - 97, +s[1] - 1],
+    [kx, ky] = at(k),
+    [mx, my] = at(mv.to),
+    far = Math.max(Math.abs(kx - mx), Math.abs(ky - my)),
+    home = me === 'w' ? 7 : 0,
+    own = mv.promotion || mv.piece;
+  earn('mate');
+  if (h.length < 21) earn('quick');
+  if (own === 'q' && mv.to === (me === 'w' ? 'f7' : 'f2') && h.length < 10) earn('scholar');
+  if ('rq'.includes(own) && ky === home && my === home) earn('back');
+  if (mv.piece === 'p') earn(mv.promotion ? 'firstday' : 'pawn');
+  if (own === 'b' && far >= 4) earn('bishop');
+  if (/[kq]/.test(mv.flags)) earn('castlemate');
+  else if (mv.piece === 'k') earn('king');
+  if (own === 'n') {
+    earn('neigh');
+    let boxed = true;
+    for (let x = Math.max(0, kx - 1); x <= Math.min(7, kx + 1); x++)
+      for (let y = Math.max(0, ky - 1); y <= Math.min(7, ky + 1); y++) {
+        const p = game.get(String.fromCharCode(97 + x) + (y + 1));
+        if (!p || p.color === me) boxed = false;
+      }
+    if (boxed) earn('smother');
+  }
+  if (clock && left[me] < 5000) earn('late');
+}
+function gameDeeds(row, winner) {
+  const h = game.history({ verbose: true }),
+    friend = row.vs === 'friend',
+    mated = game.isCheckmate(),
+    mineN = Math.ceil(h.length / 2);
+  did.n.games = (did.n.games || 0) + 1;
+  if (friend) earn('friend');
+  if (h.length >= 140) earn('century');
+  let diff = 0,
+    low = 0,
+    lost = 0;
+  for (const m of h) {
+    const v = (m.captured ? VAL[m.captured] : 0) + (m.promotion ? VAL[m.promotion] - 1 : 0);
+    diff += m.color === me ? v : -v;
+    if (m.color !== me && m.captured) lost++;
+    low = Math.min(low, diff);
+  }
+  const ahead = game
+    .board()
+    .flat()
+    .reduce((n, p) => n + (p ? VAL[p.type] * (p.color === me ? 1 : -1) : 0), 0);
+  if (winner === null && ahead > 4 && game.isStalemate()) earn('stale');
+  if (winner && winner !== me) {
+    did.n.row = 0;
+    if (row.vs === 'kevin') earn('kevinlost');
+    if (row.vs === 'baby') {
+      if (mated) earn('baby');
+      if (mineN >= 20) earn('baby20');
+    }
+  }
+  if (winner === me && !undone) {
+    did.n.row = (did.n.row || 0) + 1;
+    if (friend) earn('friendwin');
+    else {
+      into('beat', row.vs);
+      if (LOBBYISTS.includes(row.vs)) earn(row.vs);
+    }
+    if (row.op) into('ops', row.op);
+    if (!mated && ['hill', 'three'].includes(kind)) into('rules', kind);
+    if (mated) mateDeeds(h);
+    if (gave.has('r')) earn('sacrook');
+    if (gave.has('q')) earn('sacqueen');
+    if (low <= -8) earn('comeback');
+    if (!lost && h.length > 28) earn('whole');
+    if (
+      game
+        .board()
+        .flat()
+        .every((p) => !p || p.color === me || p.type === 'k')
+    )
+      earn('ate');
+    if (h.some((m) => m.color === me && m.flags.includes('q'))) earn('long');
+    if ([3, 4].includes(new Date().getHours())) earn('night');
+  }
+  countUp();
+}
+function cleanDeeds(row) {
+  const c = row.c || {};
+  if (c.brilliant) earn('brill');
+  if (c.brilliant > 2) earn('brill3');
+  if (row.r !== 1 || row.n < 39) return;
+  if (row.acc >= 85) earn('acc');
+  if (row.acc >= 95) earn('acc95');
+  if (!c.blunder && !c.mistake) earn('clean');
+}
+// games from before this existed count too
+function oldDeeds() {
+  if (did.n.old) return;
+  did.n.old = 1;
+  for (const x of log) {
+    did.n.games = (did.n.games || 0) + 1;
+    if (x.vs === 'friend') earn('friend', true);
+    if (x.r === 0) did.n.row = 0;
+    if (x.r === 1) {
+      did.n.row = (did.n.row || 0) + 1;
+      if (did.n.row >= 5) earn('five', true);
+      if (x.vs === 'friend') earn('friendwin', true);
+      else into('beat', x.vs);
+      if (LOBBYISTS.includes(x.vs)) earn(x.vs, true);
+      if (x.op) into('ops', x.op);
+      if (x.pgn?.includes('#')) earn('mate', true);
+    }
+    if (x.vs === 'baby' && x.r === 0) earn('baby', true);
+    if (x.vs === 'glitch') earn('glitch', true);
+    if (x.c?.brilliant) earn('brill', true);
+  }
+  countUp(true);
+  const n = Object.keys(did.got).length;
+  if (n)
+    popup({ name: n + ' done already', what: `achievements are new. that’s ${points()} points from before` });
+}
+function trophies() {
+  const box = $('deedsIn'),
+    have = points(),
+    next = PRIZES.find((p) => p.at > have),
+    from = PRIZES.findLast((p) => p.at <= have)?.at || 0,
+    seen = did.seen || 0,
+    row = ([id, name, what, pts, pic, goal, hidden]) => {
+      const ok = did.got[id],
+        now = goal && !ok ? Math.min(goal, along[id]()) : 0;
+      return `<div class="deed${ok ? ' ok' : ''}${ok > seen ? ' new' : ''}"><i>${shot_(pic)}</i><div><b>${name}</b><span>${hidden && !ok ? 'work it out' : what}</span>${
+        goal && !ok ? `<u style="--w:${(100 * now) / goal}%"></u>` : ''
+      }</div><em>${ok ? 'done' : goal && now ? `${now} of ${goal}` : pts}</em></div>`;
+    },
+    todo = LIST.filter((d) => !did.got[d[0]] && !d[6]),
+    close = todo
+      .filter((d) => d[5] && along[d[0]]() > 0)
+      .sort((a, b) => along[b[0]]() / b[5] - along[a[0]]() / a[5])
+      .slice(0, 3);
+  for (const d of todo) if (close.length < 3 && !close.includes(d)) close.push(d);
+  box.textContent = '';
+  box.append(
+    note(
+      `<b>${have}</b><span>${Object.keys(did.got).length} of ${LIST.length} done${next ? `<br>${next.at - have} points to ${next.kind === 'words' ? prizeName(next) : 'the colour ' + next.id}` : '<br>you got everything'}</span><u style="--w:${next ? (100 * (have - from)) / (next.at - from) : 100}%"></u>`,
+      'pts',
+    ),
+  );
+  box.append(
+    note(
+      PRIZES.map((p) => {
+        const st = STYLES.find((x) => x.id === p.id);
+        return `<div class="${have >= p.at ? 'ok' : ''}"${st ? ` style="--c:${st.colour}"` : ''}><b>${prizeName(p)}</b><span>${have >= p.at ? 'yours' : p.at}</span></div>`;
+      }).join(''),
+      'prizes',
+    ),
+  );
+  if (close.length) box.append(note('<h3>next up</h3>' + close.map(row).join('')));
+  for (const [name, L] of Object.entries(DEEDS))
+    box.append(
+      note(
+        `<h3>${name} <em>${L.filter((d) => did.got[d[0]]).length} of ${L.length}</em></h3>` +
+          L.map(row).join(''),
+      ),
+    );
+  box.append(note('Taking moves back doesn’t count, and neither do wins against pl4yer_.', 'fine'));
+  did.seen = Date.now();
+  keepDeeds();
+  sheet('deeds');
+}
+$('deedsB').onclick = trophies;
 function keepLog() {
   while (log.length > 200) log.shift();
   log.slice(0, -25).forEach((x) => delete x.pgn);
@@ -5272,7 +5610,7 @@ function loadShot() {
     fork = sac || loud ? null : t.fork[i],
     lv = loud || sac || fork ? 3 : { q: 3, r: 2 }[mv.captured] || 2,
     base = won
-      ? { fen: t.fens[i], mv, vs: passant(mv), mine: true, mate: true, words: WINS[won] }
+      ? { fen: t.fens[i], mv, vs: passant(mv), mine: true, mate: true, words: wordsFor(won) }
       : shotOf({ fen: t.fens[i], mv, mine: true, lv, fork, sac, lines: loud ? grade_ : undefined });
   lastMate = (n) => edit({ ...base, n: won ? n : base.n });
 }
@@ -6752,6 +7090,7 @@ function record_() {
       ? '720 x 1280, vertical'
       : 'can’t save from this page. play it full screen and screen record it.';
     $('clipS').hidden = false;
+    earn('clip');
     $('vid')
       .play()
       .catch(() => {});
@@ -7111,7 +7450,7 @@ function opening(now) {
       G3.draw(c, bg, fog);
       is3 = true;
     };
-    const mine_ = skin.hue || STYLES.find((x) => x.id === store.get('style') && x.need <= best)?.hue || 0;
+    const mine_ = skin.hue || STYLES.find((x) => x.id === store.get('style') && isOpen(x))?.hue || 0;
     fx.hu = (mine_ * Math.PI) / 180;
     if (B < -3) {
       const q = (B + 6) / 3,
@@ -7705,6 +8044,7 @@ const load2 = () =>
   });
 (async () => {
   if (!document.documentElement.classList.contains('nointro')) opening();
+  oldDeeds();
   front();
   mates = await fetch('mates.json?v=2')
     .then((r) => r.json())

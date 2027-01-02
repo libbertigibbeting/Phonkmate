@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="men.css" />
     <style id="men"></style>
-    <link rel="stylesheet" href="style.css?v=22" />
+    <link rel="stylesheet" href="style.css?v=23" />
     <script>
       try {
         if (sessionStorage.getItem('phonkmate.seen') || sessionStorage.getItem('phonkmate.call') || localStorage.getItem('phonkmate.intro') === '0') document.documentElement.classList.add('nointro');
@@ -47,6 +47,7 @@
         <button id="cut"><img src="wb.svg" data-k="wb" alt="" /><b>your games</b><em>review it, make edits</em></button>
       </div>
       <button id="cont" class="row" hidden></button>
+      <button id="deedsB" class="row"><span>achievements</span><em id="dCount"></em></button>
       <button id="stats" class="row"><span>your stats</span><em id="sInfo"></em></button>
     </div>
 
@@ -94,7 +95,7 @@
       <button id="ry">play</button><button id="rn">no</button>
     </div>
     <div id="got" role="status" hidden>
-      <svg viewBox="0 -2 112 102" aria-hidden="true"><path d="M43 0L55 15L64 27L70 42L72 58V98H18L21 84L39 66L43 53L31 58L24 66L21 74L8 71L2 61L3 53L17 31L21 20L38 12z" /><g><path d="M60 13H84L79 25H68z" /><path d="M71 29H104L99 41H76z" /><path d="M78 45H92L87 57H79z" /><path d="M79 61H111L106 73H79z" /><path d="M79 77H98L93 98H79z" /></g><path class="eye" d="M12 46L24 31L53 25L38 38z" /></svg>
+      <i id="gPic"><svg viewBox="0 -2 112 102" aria-hidden="true"><path d="M43 0L55 15L64 27L70 42L72 58V98H18L21 84L39 66L43 53L31 58L24 66L21 74L8 71L2 61L3 53L17 31L21 20L38 12z" /><g><path d="M60 13H84L79 25H68z" /><path d="M71 29H104L99 41H76z" /><path d="M78 45H92L87 57H79z" /><path d="M79 61H111L106 73H79z" /><path d="M79 77H98L93 98H79z" /></g><path class="eye" d="M12 46L24 31L53 25L38 38z" /></svg></i>
       <div><b id="gName"></b><span id="gWhat"></span></div>
       <button id="gUse">use it</button><button id="gX" aria-label="Close">x</button>
     </div>
@@ -182,6 +183,13 @@
       </div>
     </section>
 
+    <section class="sheet" id="deeds" role="dialog" aria-label="Achievements" hidden>
+      <div class="card">
+        <header><h2>achievements</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
+        <div id="deedsIn"></div>
+      </div>
+    </section>
+
     <section class="sheet" id="sett" role="dialog" aria-label="Settings" hidden>
       <div class="card">
         <header><h2>settings</h2><button class="ico x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></button></header>
@@ -193,7 +201,9 @@
         <div id="sMen"></div>
         <h3>colour</h3>
         <div class="seg" id="sStyle"></div>
-        <p class="fine">Get longer puzzle streaks to unlock the rest.</p>
+        <p class="fine">Get longer puzzle streaks to unlock the first four. The others come with achievement points.</p>
+        <h3>checkmate words</h3>
+        <div class="seg" id="sWords"></div>
         <h3>sound</h3>
         <div class="seg" id="sSnd"></div>
         <h3>edits</h3>
@@ -235,6 +245,6 @@
       </div>
     </section>
 
-    <script type="module" src="game.js?v=22"></script>
+    <script type="module" src="game.js?v=23"></script>
   </body>
 </html>

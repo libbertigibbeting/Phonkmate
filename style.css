@@ -2605,3 +2605,174 @@ body.calm *::after {
   min-height: 0;
   background: var(--key);
 }
+
+/* achievements */
+#got #gPic {
+  display: block;
+  width: 62px;
+  height: 56px;
+}
+#got.trophy #gPic {
+  height: 62px;
+  background: var(--lt);
+  overflow: hidden;
+}
+#gPic :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#got:has(#gUse[hidden]) {
+  grid-template-columns: 62px 1fr 44px;
+}
+#deedsIn {
+  display: grid;
+  gap: 18px;
+}
+#deedsIn h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+}
+#deedsIn h3 em {
+  color: var(--dim);
+  font-weight: 600;
+}
+.pts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  align-items: center;
+}
+.pts b {
+  font:
+    400 58px/1 var(--disp),
+    Impact,
+    sans-serif;
+  color: var(--red);
+}
+.pts span {
+  font-weight: 700;
+}
+.pts u {
+  grid-column: 1/-1;
+  height: 12px;
+  background: linear-gradient(90deg, var(--red) var(--w), var(--key) 0);
+}
+.prizes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.prizes div {
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+  min-height: 66px;
+  padding: 8px;
+  background: var(--key);
+  box-shadow: inset 0 -5px 0 var(--c, var(--dim));
+  font-size: 13.5px;
+  line-height: 1.15;
+}
+.prizes b {
+  font-weight: 800;
+}
+.prizes span {
+  color: var(--dim);
+  padding-bottom: 5px;
+}
+.prizes .ok {
+  background: var(--c, var(--ink));
+  color: var(--pg);
+}
+.prizes .ok[style] {
+  color: #0b090a;
+}
+.prizes .ok span {
+  color: inherit;
+}
+.deed {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 62px;
+  padding: 4px 12px 4px 4px;
+}
+.deed + .deed {
+  margin-top: 4px;
+}
+.deed i {
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--lt) 34%, var(--key));
+}
+.deed i :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1);
+  opacity: 0.62;
+}
+.deed b {
+  display: block;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.deed span {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.deed u {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, var(--red) var(--w), var(--key) 0);
+}
+.deed em {
+  color: var(--dim);
+  font-weight: 700;
+  text-align: right;
+}
+.deed.ok {
+  background: var(--key);
+}
+.deed.ok i {
+  background: var(--lt);
+}
+.deed.ok:nth-child(odd) i {
+  background: var(--dk);
+}
+.deed.ok i :is(img, svg) {
+  filter: none;
+  opacity: 1;
+}
+.deed.ok em {
+  color: var(--red);
+}
+.deed.new {
+  box-shadow: inset 0 0 0 2px var(--red);
+}
+#got.slim {
+  grid-template-columns: 46px 1fr;
+  padding: 4px 10px 4px 4px;
+  pointer-events: none;
+}
+#got.slim #gPic {
+  width: 46px;
+  height: 46px;
+}
+#got.slim b {
+  font-size: 20px;
+  white-space: nowrap;
+}
+#got.slim span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
