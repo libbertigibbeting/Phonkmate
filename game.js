@@ -1,8 +1,8 @@
 import { Chess } from './chess.js';
-import { BOTS } from './bots.js?v=25';
-import { face } from './faces.js?v=25';
-import { PIECES, NANNY } from './pieces.js?v=25';
-import { DEEDS, PRIZES, WORDS } from './deeds.js?v=25';
+import { BOTS } from './bots.js?v=26';
+import { face } from './faces.js?v=26';
+import { PIECES, NANNY } from './pieces.js?v=26';
+import { DEEDS, PRIZES, WORDS } from './deeds.js?v=26';
 const $ = (i) => document.getElementById(i),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
   mix = (a, b, u) => a + (b - a) * u,
@@ -22,6 +22,18 @@ const store = {
     } catch {}
   },
 };
+// achievements so far. up here because unlocked colours depend on them from the first frame
+const readDeeds = () => {
+  try {
+    return JSON.parse(store.get('deeds')) || {};
+  } catch {
+    return {};
+  }
+};
+const LIST = Object.values(DEEDS).flat(),
+  did = { got: {}, n: {}, ...readDeeds() },
+  points = () => LIST.reduce((n, d) => n + (did.got[d[0]] ? d[3] : 0), 0),
+  keepDeeds = () => store.set('deeds', JSON.stringify(did));
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' },
   VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -5381,10 +5393,6 @@ function record(winner) {
   return first;
 }
 // achievements
-const LIST = Object.values(DEEDS).flat(),
-  did = { got: {}, n: {}, ...saved('deeds', {}) },
-  points = () => LIST.reduce((n, d) => n + (did.got[d[0]] ? d[3] : 0), 0),
-  keepDeeds = () => store.set('deeds', JSON.stringify(did));
 const wordsOpen = (id) => points() >= (PRIZES.find((p) => p.kind === 'words' && p.id === id)?.at || 0),
   wordsFor = (won) => {
     const id = store.get('words');
